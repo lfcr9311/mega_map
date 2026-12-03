@@ -23,7 +23,7 @@ export interface ResultadoDesvio {
 }
 
 const coord = (p: PontoRota): LatLon => [p.lat, p.lon]
-function coordIcao(lat: number, lon: number): string {
+export function coordIcao(lat: number, lon: number): string {
   const parte = (v: number, graus: number, pos: string, neg: string) => {
     const minutos = Math.round(Math.abs(v) * 60)
     const g = String(Math.floor(minutos / 60)).padStart(graus, '0')

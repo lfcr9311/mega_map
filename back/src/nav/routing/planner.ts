@@ -1,5 +1,6 @@
-import type { LatLon } from '../geo'
-import { AirwayLevel, isVirtual, NavGraph, PathPoint, samePoint } from '../graph/nav-graph'
+import { haversineKm, type LatLon } from '../geo'
+import { AirwayLevel, isVirtual, NavGraph, PathPoint, samePoint, VirtualPoint } from '../graph/nav-graph'
+import { coordIcao } from './detour'
 import { costsFrom, DirectOptions, EdgeFilter, shortestPath } from './astar'
 import { Avoidance, ForbiddenAreas, VirtualNamer } from './avoidance'
 import { pontoOceanica } from './ocean-bridge'
@@ -38,8 +39,11 @@ export interface PlannedRoute {
   directKm: number
   avoidanceApplied: boolean
   warnings: string[]
-  via: number[]
+  via: PathPoint[]
 }
+
+type Trecho = (a: number, b: number) => PathPoint[] | null
+type Custos = (a: number, alvos: number[], restante: (v: number) => number) => Map<number, number>
 
 const dedupe = (path: PathPoint[]) => path.filter((p, k) => k === 0 || !samePoint(p, path[k - 1]))
 
@@ -79,8 +83,12 @@ export class RoutePlanner {
     const dst = this.airport(req.destination)
     if (src === dst) throw new PlanningError('Origem e destino são o mesmo aeródromo.')
     const av = avoidance?.active ? avoidance : null
-    const via = this.resolveVia(req.via ?? [], src, dst, warnings)
+    const via = this.resolveVia(req.via ?? [], src, dst)
     const ignorar = av ? av.zonesAt([g.coord(src), g.coord(dst), ...via.map((v) => g.coord(v))]) : undefined
+    if (via.some(isVirtual)) {
+      const fora = via.filter(isVirtual).map((v) => v.ident)
+      warnings.push(`Ponto de passagem fora da malha (${fora.join(', ')}): trechos diretos (DCT) até ele.`)
+    }
     const blocked = av && ignorar ? av.blockedExcept(ignorar) : new Set<number>()
     const level = req.level
     const fb = forbidden?.active ? forbidden : null
@@ -99,23 +107,20 @@ export class RoutePlanner {
       (av ? shortestPath(g, a, b, blocked, level, hard, dct) : null) ?? shortestPath(g, a, b, blocked, level, allowed, dct)
     const chain = (a: number, b: number, free: boolean): { path: PathPoint[] } | null => {
       const stops = [a, ...via.filter((v) => v !== a && v !== b), b]
-      const path: PathPoint[] = [a]
-      for (let k = 0; k + 1 < stops.length; k++) {
-        const r = free
-          ? shortestPath(g, stops[k], stops[k + 1], undefined, level, allowed, dct)
-          : search(stops[k], stops[k + 1])
-        if (!r) {
-          if (!free) warnings.push(`Sem rota até o ponto de passagem ${g.idents[stops[k + 1]]}.`)
-          return null
-        }
-        path.push(...r.path.slice(1))
-      }
-      return { path: dedupe(path) }
+      const trecho: Trecho = (x, y) =>
+        (free ? shortestPath(g, x, y, undefined, level, allowed, dct) : search(x, y))?.path ?? null
+      const custos: Custos = (x, alvos, restante) =>
+        costsFrom(g, x, alvos, free ? undefined : blocked, level, allowed, dct, restante)
+      const path = this.encadear(stops, trecho, custos, free ? null : warnings)
+      return path ? { path } : null
     }
 
     const base = search(src, dst)
     if (!base) {
-      const oceanica = level ? null : this.rotaComPonte(src, dst, allowed, fb, req, warnings)
+      const oceanica = level
+        ? null
+        : (this.rotaComPonte(src, dst, allowed, fb, req, warnings, via) ??
+          (via.length ? this.rotaComPonte(src, dst, allowed, fb, req, warnings) : null))
       if (oceanica) return oceanica
       const avoiding = fb ? ` evitando ${fb.ids.join(', ')}` : ''
       throw new PlanningError(
@@ -183,19 +188,16 @@ export class RoutePlanner {
 
     const res = this.result(path, src, dst, sid, star, sidChain, starChain, req, warnings)
     res.avoidanceApplied = applied
-    res.via = via.filter((v) => path.some((p) => !isVirtual(p) && p === v))
+    res.via = via.filter((v) => path.some((p) => samePoint(p, v)))
     return res
   }
 
-  private resolveVia(points: LatLon[], src: number, dst: number, warnings: string[]): number[] {
-    const out: number[] = []
+  private resolveVia(points: LatLon[], src: number, dst: number): PathPoint[] {
+    const out: PathPoint[] = []
     for (const p of points) {
-      const n = this.graph.nearestFix(p)
-      if (n === null) {
-        warnings.push(`Nenhum fixo perto de ${p[0].toFixed(2)}, ${p[1].toFixed(2)}: ponto de passagem ignorado.`)
-      } else if (n !== src && n !== dst && !out.includes(n)) {
-        out.push(n)
-      }
+      const n = this.graph.nearestFix(p, 150)
+      if (n === null) out.push(new VirtualPoint(coordIcao(p[0], p[1]), p[0], p[1]))
+      else if (n !== src && n !== dst && !out.includes(n)) out.push(n)
     }
     return out
   }
@@ -207,22 +209,91 @@ export class RoutePlanner {
     fb: ForbiddenAreas | null,
     req: RouteRequest,
     warnings: string[],
+    via: PathPoint[] = [],
   ): PlannedRoute | null {
     const g = this.graph
-    const ponte = pontoOceanica(g, src, dst, null, allowed, fb ? (a, b) => !!fb.pathHit([a, b]) : undefined)
-    if (!ponte) return null
+    const pontes: string[] = []
+    const trecho: Trecho = (a, b) => {
+      const direto = shortestPath(g, a, b, undefined, null, allowed, this.direct)
+      if (direto) return direto.path
+      const ponte = pontoOceanica(g, a, b, null, allowed, fb ? (x, y) => !!fb.pathHit([x, y]) : undefined)
+      if (!ponte) return null
+      const ida = shortestPath(g, a, ponte.de, undefined, null, allowed, this.direct)
+      const chegada = shortestPath(g, ponte.para, b, undefined, null, allowed, this.direct)
+      if (!ida || !chegada) return null
+      pontes.push(`${g.idents[ponte.de]} → ${g.idents[ponte.para]} (${Math.round(ponte.km / 1.852)} NM)`)
+      return [...ida.path, ...chegada.path]
+    }
+    const custos: Custos = (a, alvos, restante) =>
+      costsFrom(g, a, alvos, undefined, null, allowed, this.direct, restante)
+    const path = this.encadear([src, ...via, dst], trecho, custos, via.length ? warnings : null)
+    if (!path) return null
 
-    const ida = shortestPath(g, src, ponte.de, undefined, null, allowed)
-    const chegada = shortestPath(g, ponte.para, dst, undefined, null, allowed)
-    if (!ida || !chegada) return null
+    if (pontes.length) {
+      warnings.push(
+        `O banco de navegação não tem aerovia ligando as duas regiões: trecho direto ${pontes.join(', ')} ` +
+          'sobre o oceano. Confira a rota oceânica publicada; SID, STAR e desvio de NOTAM não foram aplicados.',
+      )
+    }
+    const final = dedupe(path)
+    const res = this.result(final, src, dst, null, null, null, null, req, warnings)
+    res.via = via.filter((v) => final.some((p) => samePoint(p, v)))
+    return res
+  }
 
-    const nm = Math.round(ponte.km / 1.852)
-    warnings.push(
-      `O banco de navegação não tem aerovia ligando as duas regiões: trecho direto ${g.idents[ponte.de]} → ` +
-        `${g.idents[ponte.para]} (${nm} NM) sobre o oceano. Confira a rota oceânica publicada; SID, STAR e ` +
-        'desvio de NOTAM não foram aplicados.',
-    )
-    return this.result(dedupe([...ida.path, ...chegada.path]), src, dst, null, null, null, null, req, warnings)
+  private encadear(stops: PathPoint[], trecho: Trecho, custos: Custos, warnings: string[] | null): PathPoint[] | null {
+    const g = this.graph
+    const path: PathPoint[] = [stops[0]]
+    for (let k = 0; k + 1 < stops.length; k++) {
+      const a = stops[k]
+      const b = stops[k + 1]
+      let parte: PathPoint[] | null
+      if (!isVirtual(a) && !isVirtual(b)) {
+        parte = trecho(a, b)
+      } else if (!isVirtual(a) && isVirtual(b)) {
+        const saida = this.portaMalha(a, b, custos)
+        const ate = saida === null ? null : saida === a ? [a] : trecho(a, saida)
+        parte = ate ? [...ate, b] : null
+      } else if (isVirtual(a) && !isVirtual(b)) {
+        const entrada = this.portaMalha(b, a, custos)
+        const desde = entrada === null ? null : entrada === b ? [b] : trecho(entrada, b)
+        parte = desde ? [a, ...desde] : null
+      } else {
+        parte = [a, b]
+      }
+      if (!parte) {
+        warnings?.push(`Sem rota até o ponto de passagem ${g.ident(b)}.`)
+        return null
+      }
+      path.push(...parte.slice(1))
+    }
+    return dedupe(path)
+  }
+
+  private portaMalha(n: number, v: VirtualPoint, custos: Custos): number | null {
+    const g = this.graph
+    for (const raio of [500, 1500, 4000, 9000]) {
+      const dLat = raio / 111.2
+      const dLon = Math.min(180, dLat / Math.max(Math.cos((v.lat * Math.PI) / 180), 0.05))
+      const alvos: number[] = []
+      for (const i of g.nodesInBbox(v.lat - dLat, v.lon - dLon, v.lat + dLat, v.lon + dLon)) {
+        if (g.kinds[i] === 'W' && g.adj[i].length) alvos.push(i)
+      }
+      if (!alvos.length) continue
+      const ateV = (i: number) => haversineKm(g.lats[i], g.lons[i], v.lat, v.lon)
+      const dist = custos(n, alvos, ateV)
+      let best: number | null = null
+      let bestKm = Infinity
+      for (const [i, km] of dist) {
+        const total = km + ateV(i)
+        if (total < bestKm) {
+          best = i
+          bestKm = total
+        }
+      }
+      if (best !== null) return best
+    }
+    return null
   }
 
   private result(

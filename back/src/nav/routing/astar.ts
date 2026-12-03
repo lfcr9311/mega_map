@@ -149,8 +149,10 @@ export function costsFrom(
   level?: AirwayLevel | null,
   edgeAllowed?: EdgeFilter,
   direct?: DirectOptions,
+  restante?: (v: number) => number,
 ): Map<number, number> {
   const pending = new Set(targets)
+  let melhor = Infinity
   const out = new Map<number, number>()
   if (pending.delete(src)) out.set(src, 0)
   const g = new Float64Array(graph.size).fill(Infinity)
@@ -173,9 +175,13 @@ export function costsFrom(
   while (heap.size && pending.size) {
     const [d, n] = heap.pop()
     if (done[n]) continue
+    if (d >= melhor) break
     done[n] = 1
     u = n
-    if (pending.delete(n)) out.set(n, d)
+    if (pending.delete(n)) {
+      out.set(n, d)
+      if (restante) melhor = Math.min(melhor, d + restante(n))
+    }
     forEachNeighbor(graph, n, level, isTarget, direct, relax)
   }
   return out

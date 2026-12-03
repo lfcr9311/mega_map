@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { CircleMarker, Marker, Polygon, Polyline, Tooltip, useMap, useMapEvents } from "react-leaflet"
+import { CircleMarker, Marker, Pane, Polygon, Polyline, Tooltip, useMap, useMapEvents } from "react-leaflet"
 import L from "leaflet"
 import { legKey, type Planner } from "../hooks/usePlanner"
 import { plannerApi, type AirwayLevel, type Network, type RoutePoint } from "../services/plannerApi"
@@ -20,29 +20,39 @@ const DRAG_MIN_PX = 6
 
 const latLng = (p: RoutePoint): [number, number] => [p.lat, p.lon]
 
-const viaIcon = L.divIcon({ className: "planner-via", iconSize: [14, 14], iconAnchor: [7, 7] })
+const viaIcon = L.divIcon({
+  className: "planner-via",
+  iconSize: [14, 14],
+  iconAnchor: [7, 7]
+})
 
 type Drag = { leg: number; start: L.Point; pos: L.LatLng | null }
+
+const PANE_ARRASTE = "planner-arraste"
 
 function ViaDrag({ planner }: { planner: Planner }) {
   const map = useMap()
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragRef = useRef<Drag | null>(null)
   const route = planner.route
+  const renderer = useMemo(() => L.svg({ pane: PANE_ARRASTE, padding: 0.5 }), [])
 
-  const finish = useCallback((e?: L.LeafletMouseEvent) => {
-    const d = dragRef.current
-    if (!d) return
-    dragRef.current = null
-    setDrag(null)
-    map.dragging.enable()
-    const pos = e?.latlng ?? d.pos
-    if (!pos || !d.pos) return
-    const engolir = (ev: MouseEvent) => ev.stopPropagation()
-    window.addEventListener("click", engolir, { capture: true, once: true })
-    setTimeout(() => window.removeEventListener("click", engolir, { capture: true }), 400)
-    planner.addVia(d.leg, { lat: pos.lat, lon: pos.lng })
-  }, [map, planner])
+  const finish = useCallback(
+    (e?: L.LeafletMouseEvent) => {
+      const d = dragRef.current
+      if (!d) return
+      dragRef.current = null
+      setDrag(null)
+      map.dragging.enable()
+      const pos = e?.latlng ?? d.pos
+      if (!pos || !d.pos) return
+      const engolir = (ev: MouseEvent) => ev.stopPropagation()
+      window.addEventListener("click", engolir, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener("click", engolir, { capture: true }), 400)
+      planner.addVia(d.leg, { lat: pos.lat, lon: pos.lng })
+    },
+    [map, planner]
+  )
 
   useMapEvents({
     mousemove: (e) => {
@@ -62,48 +72,64 @@ function ViaDrag({ planner }: { planner: Planner }) {
     return () => document.removeEventListener("mouseup", up)
   }, [finish])
 
-  if (!route) return null
-
   return (
     <>
-      {route.legs.map((_, k) => {
-        const a = route.points[k]
-        const b = route.points[k + 1]
-        return (
-          <Polyline
-            key={`arraste-${k}-${a.ident}-${b.ident}`}
-            positions={[latLng(a), latLng(b)]}
-            pathOptions={{ color: "#000", opacity: 0, weight: 14, className: "planner-leg-drag" }}
-            eventHandlers={{
-              mouseover: () => planner.setHoveredLeg(k),
-              mouseout: () => planner.setHoveredLeg(null),
-              mousedown: (e) => {
-                if (e.originalEvent.button !== 0) return
-                L.DomEvent.stop(e.originalEvent)
-                map.dragging.disable()
-                const d = { leg: k, start: e.containerPoint, pos: null }
-                dragRef.current = d
-                setDrag(d)
-              }
-            }}
-          >
-            <Tooltip sticky>Arraste para escolher por onde a rota passa</Tooltip>
-          </Polyline>
-        )
-      })}
+      <Pane name={PANE_ARRASTE} style={{ zIndex: 590 }}>
+        {route?.legs.map((_, k) => {
+          const a = route.points[k]
+          const b = route.points[k + 1]
+          return (
+            <Polyline
+              key={`arraste-${k}-${a.ident}-${b.ident}`}
+              positions={[latLng(a), latLng(b)]}
+              renderer={renderer}
+              pathOptions={{
+                color: "#000",
+                opacity: 0,
+                weight: 16,
+                className: "planner-leg-drag"
+              }}
+              eventHandlers={{
+                mouseover: () => planner.setHoveredLeg(k),
+                mouseout: () => planner.setHoveredLeg(null),
+                mousedown: (e) => {
+                  if (e.originalEvent.button !== 0) return
+                  L.DomEvent.stop(e.originalEvent)
+                  map.dragging.disable()
+                  const d = { leg: k, start: e.containerPoint, pos: null }
+                  dragRef.current = d
+                  setDrag(d)
+                }
+              }}
+            >
+              <Tooltip sticky>Arraste para escolher por onde a rota passa</Tooltip>
+            </Polyline>
+          )
+        })}
+      </Pane>
 
-      {drag?.pos ? (
+      {route && drag?.pos ? (
         <>
           <Polyline
             positions={[latLng(route.points[drag.leg]), drag.pos, latLng(route.points[drag.leg + 1])]}
             pathOptions={{ color: "#ffffff", weight: 2.5, dashArray: "6 6" }}
             interactive={false}
           />
-          <CircleMarker center={drag.pos} radius={7} pathOptions={{ color: "#0f172a", weight: 2, fillColor: COR_VIA, fillOpacity: 1 }} interactive={false} />
+          <CircleMarker
+            center={drag.pos}
+            radius={7}
+            pathOptions={{
+              color: "#0f172a",
+              weight: 2,
+              fillColor: COR_VIA,
+              fillOpacity: 1
+            }}
+            interactive={false}
+          />
         </>
       ) : null}
 
-      {route.viaPoints.map((p, i) => (
+      {route?.viaPoints.map((p, i) => (
         <Marker
           key={`via-${i}-${p.ident}`}
           position={latLng(p)}
@@ -159,8 +185,7 @@ function NetworkOverlay(props: { source: string | null; level: AirwayLevel | nul
           ctrl.signal
         )
         if (!ctrl.signal.aborted) setNetwork(net)
-      } catch {
-      }
+      } catch {}
     }, DEBOUNCE_MS)
   }, [map, props.source, props.level, props.showFixes])
 
@@ -175,7 +200,11 @@ function NetworkOverlay(props: { source: string | null; level: AirwayLevel | nul
   }, [load])
 
   const edges = useMemo(
-    () => (network?.edges ?? []).map(([la1, lo1, la2, lo2]): [number, number][] => [[la1, lo1], [la2, lo2]]),
+    () =>
+      (network?.edges ?? []).map(([la1, lo1, la2, lo2]): [number, number][] => [
+        [la1, lo1],
+        [la2, lo2]
+      ]),
     [network]
   )
 
@@ -192,7 +221,9 @@ function NetworkOverlay(props: { source: string | null; level: AirwayLevel | nul
           pathOptions={{ color: "#94a3b8", weight: 1 }}
           interactive={false}
         >
-          <Tooltip permanent direction="right" offset={[4, 0]} className="planner-label planner-label-dim">{ident}</Tooltip>
+          <Tooltip permanent direction="right" offset={[4, 0]} className="planner-label planner-label-dim">
+            {ident}
+          </Tooltip>
         </CircleMarker>
       ))}
     </>
@@ -215,7 +246,9 @@ export function PlannerLayer({ planner, source, level, showNetwork, showFixes }:
   useEffect(() => {
     if (!route?.points.length || fitToken === fitted.current) return
     fitted.current = fitToken
-    map.fitBounds(L.latLngBounds(route.points.map(latLng)).pad(0.15), { animate: false })
+    map.fitBounds(L.latLngBounds(route.points.map(latLng)).pad(0.15), {
+      animate: false
+    })
   }, [map, route, fitToken])
 
   return (
@@ -226,7 +259,13 @@ export function PlannerLayer({ planner, source, level, showNetwork, showFixes }:
         <Polygon
           key={`evitado-${zone.id}`}
           positions={zone.polygon}
-          pathOptions={{ color: COR_DESVIO, weight: 2, dashArray: "6 5", fillColor: COR_DESVIO, fillOpacity: 0.08 }}
+          pathOptions={{
+            color: COR_DESVIO,
+            weight: 2,
+            dashArray: "6 5",
+            fillColor: COR_DESVIO,
+            fillOpacity: 0.08
+          }}
         >
           <Tooltip sticky>NOTAM {zone.id} · evitado pelo planejador</Tooltip>
         </Polygon>
@@ -241,17 +280,29 @@ export function PlannerLayer({ planner, source, level, showNetwork, showFixes }:
           <Polyline
             key={`leg-${k}-${a.ident}-${b.ident}-${dct}-${hovered}`}
             positions={[latLng(a), latLng(b)]}
-            pathOptions={{ color: hovered ? "#ffffff" : COR_ROTA, weight: hovered ? 5 : 3, dashArray: dct ? "6 6" : undefined }}
+            pathOptions={{
+              color: hovered ? "#ffffff" : COR_ROTA,
+              weight: hovered ? 5 : 3,
+              dashArray: dct ? "6 6" : undefined
+            }}
             interactive={false}
           />
         )
       })}
 
       {route?.sidChain.length ? (
-        <Polyline positions={route.sidChain.map(latLng)} pathOptions={{ color: COR_SID, weight: 3 }} interactive={false} />
+        <Polyline
+          positions={route.sidChain.map(latLng)}
+          pathOptions={{ color: COR_SID, weight: 3 }}
+          interactive={false}
+        />
       ) : null}
       {route?.starChain.length ? (
-        <Polyline positions={route.starChain.map(latLng)} pathOptions={{ color: COR_STAR, weight: 3 }} interactive={false} />
+        <Polyline
+          positions={route.starChain.map(latLng)}
+          pathOptions={{ color: COR_STAR, weight: 3 }}
+          interactive={false}
+        />
       ) : null}
 
       {route?.points.map((p, k) => {
@@ -265,7 +316,12 @@ export function PlannerLayer({ planner, source, level, showNetwork, showFixes }:
             radius={end ? 5 : virtual ? 4 : 2.5}
             pathOptions={{ color, fillColor: color, fillOpacity: 1, weight: 1 }}
           >
-            <Tooltip permanent direction="right" offset={[6, -6]} className={`planner-label ${virtual ? "planner-label-virtual" : ""}`}>
+            <Tooltip
+              permanent
+              direction="right"
+              offset={[6, -6]}
+              className={`planner-label ${virtual ? "planner-label-virtual" : ""}`}
+            >
               {p.ident}
             </Tooltip>
           </CircleMarker>
