@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: mega_map
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mega_map"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/mega_map
+      NAV_DATA_DIR: /app/data
+      AIRPORTS_URL: data/airports.csv
+      WAYPOINTS_URL: data/waypoint_aisweb.xlsx
+    ports:
+      # API_BIND=0.0.0.0 publica para a rede (padrao: so esta maquina)
+      - "${API_BIND:-127.0.0.1}:8000:8000"
+    volumes:
+      - ./data:/app/data
+
+volumes:
+  postgres_data:

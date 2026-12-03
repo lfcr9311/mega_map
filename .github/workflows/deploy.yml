@@ -1,17 +1,12 @@
-# Deploy automatico: a cada push na master, roda os testes e entra no EC2 por
-# SSH para rodar deploy/atualizar.sh (git pull + docker compose up --build).
-# O app responde em http://<EC2>/map.
-# Configuracao (secrets, chave SSH, primeira instalacao): deploy/README.md.
 name: Deploy no EC2
 
 on:
   push:
     branches: [master]
-  workflow_dispatch:          # botao "Run workflow" na aba Actions
+  workflow_dispatch:
 
-# um deploy por vez; um push durante o deploy espera o anterior terminar
 concurrency:
-  group: deploy-ec2-fmsnav
+  group: deploy-ec2-mega-map
   cancel-in-progress: false
 
 jobs:
@@ -20,25 +15,25 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: backend/pyproject.toml
-      - name: Backend
-        run: |
-          pip install -e 'backend[dev]'
-          cd backend && pytest -q
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Frontend
-        working-directory: frontend
+          cache-dependency-path: |
+            back/package-lock.json
+            front/package-lock.json
+      - name: Back
+        working-directory: back
         run: |
-          npm ci
-          npm run typecheck
+          npm ci --ignore-scripts
+          DATABASE_URL=postgresql://build npx prisma generate
+          npm run build
+      - name: Front
+        working-directory: front
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
 
   deploy:
     needs: test
@@ -59,28 +54,7 @@ jobs:
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # espaco ou quebra de linha colados junto com o secret
-          EC2_HOST=$(printf '%s' "$EC2_HOST" | tr -d '[:space:]')
-          EC2_USER=$(printf '%s' "$EC2_USER" | tr -d '[:space:]')
-          if ! ssh-keygen -F "$EC2_HOST" -f ~/.ssh/known_hosts | grep -q ssh-ed25519; then
-            echo "::error::EC2_KNOWN_HOSTS nao tem chave ssh-ed25519 para o EC2_HOST"
-            echo "EC2_HOST: ${#EC2_HOST} caracteres; tem '@': $([[ $EC2_HOST == *@* ]] && echo sim || echo nao); tem '://': $([[ $EC2_HOST == *://* ]] && echo sim || echo nao)"
-            echo "EC2_KNOWN_HOSTS: $(grep -c . ~/.ssh/known_hosts) linha(s); hosts e tipos de chave:"
-            awk 'NF && $1 !~ /^#/ {print "  " $1, $2}' ~/.ssh/known_hosts
-            exit 1
-          fi
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               -o ServerAliveInterval=30 -o ConnectTimeout=20 \
               "$EC2_USER@$EC2_HOST" \
               "DEPLOY_BRANCH='${{ github.ref_name }}' bash ~/mega_map/deploy/atualizar.sh"
-
-      - name: Conferir /map
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-        run: |
-          for _ in $(seq 1 10); do
-            curl -fsS "http://$EC2_HOST/map/api/health" && exit 0
-            sleep 3
-          done
-          echo "::error::http://$EC2_HOST/map/api/health nao respondeu (a porta 80 do EC2 repassa /map/* para 127.0.0.1:8001?)"
-          exit 1

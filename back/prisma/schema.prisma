@@ -1,0 +1,149 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model NotamReadState {
+  id          String   @id @default(uuid())
+  sourceId    String   @map("source_id")
+  numeroNotam String   @map("numero_notam")
+  fir         String?
+  lido        Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([sourceId, numeroNotam])
+  @@index([fir])
+  @@map("notam_read_state")
+}
+
+model RplImportControl {
+  id           String   @id @default(uuid()) @db.Uuid
+  filename     String?
+  totalFlights Int      @default(0) @map("total_flights")
+  importedAt   DateTime @default(now()) @map("imported_at") @db.Timestamptz(6)
+
+  @@map("rpl_import_control")
+}
+
+model RplFlight {
+  id           String    @id @default(uuid()) @db.Uuid
+  flightNumber String    @map("flight_number")
+  equipment    String?
+  startDate    DateTime? @map("start_date") @db.Date
+  endDate      DateTime? @map("end_date") @db.Date
+  isMonday     Boolean   @default(false) @map("is_monday")
+  isTuesday    Boolean   @default(false) @map("is_tuesday")
+  isWednesday  Boolean   @default(false) @map("is_wednesday")
+  isThursday   Boolean   @default(false) @map("is_thursday")
+  isFriday     Boolean   @default(false) @map("is_friday")
+  isSaturday   Boolean   @default(false) @map("is_saturday")
+  isSunday     Boolean   @default(false) @map("is_sunday")
+  departure    String
+  arrival      String
+  eobt         String?
+  speed        String?
+  flightLevel  String?   @map("flight_level")
+  route        String?
+  eet          String?
+  remarks      String?
+  originalLine String?   @map("original_line")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([flightNumber])
+  @@index([departure, arrival])
+  @@index([eobt])
+  @@map("rpl_flight")
+}
+
+model ManualArea {
+  id        String   @id @default(uuid()) @db.Uuid
+  nome      String
+  coords    Json
+  origem    String   @default("MANUAL")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("manual_area")
+}
+
+model NotamComment {
+  id          String   @id @default(uuid()) @db.Uuid
+  numeroNotam String   @map("numero_notam")
+  autor       String
+  texto       String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([numeroNotam])
+  @@map("notam_comment")
+}
+
+model NotamHistory {
+  id            String   @id @default(uuid()) @db.Uuid
+  chave         String   @unique
+  numeroNotam   String   @map("numero_notam")
+  fir           String
+  fonte         String
+  dados         Json
+  validoDe      DateTime? @map("valido_de") @db.Timestamptz(6)
+  validoAte     DateTime? @map("valido_ate") @db.Timestamptz(6)
+  primeiroVisto DateTime @default(now()) @map("primeiro_visto") @db.Timestamptz(6)
+  ultimoVisto   DateTime @default(now()) @map("ultimo_visto") @db.Timestamptz(6)
+
+  @@index([validoDe, validoAte])
+  @@index([ultimoVisto])
+  @@map("notam_history")
+}
+
+model AlertaEnviado {
+  id        String   @id @default(uuid()) @db.Uuid
+  chave     String   @unique
+  enviadoEm DateTime @default(now()) @map("enviado_em") @db.Timestamptz(6)
+
+  @@index([enviadoEm])
+  @@map("alerta_enviado")
+}
+
+model Notam {
+  id          String    @id
+  seq         Int       @default(autoincrement())
+  fonte       String
+  numero      String
+  fir         String
+  item        Json
+  geometria   Json?
+  validoDe    DateTime? @map("valido_de") @db.Timestamptz(6)
+  validoAte   DateTime? @map("valido_ate") @db.Timestamptz(6)
+  removido    Boolean   @default(false)
+  recebidoEm  DateTime  @default(now()) @map("recebido_em") @db.Timestamptz(6)
+  vistoEm     DateTime  @default(now()) @map("visto_em") @db.Timestamptz(6)
+
+  @@index([fonte, removido])
+  @@index([validoAte])
+  @@index([seq])
+  @@map("notam")
+}
+
+model NotamSync {
+  fonte          String    @id
+  ultimaCompleta DateTime? @map("ultima_completa") @db.Timestamptz(6)
+  ultimaParcial  DateTime? @map("ultima_parcial") @db.Timestamptz(6)
+  ultimoErro     String?   @map("ultimo_erro")
+
+  @@map("notam_sync")
+}
+
+model AreaOperacional {
+  id         String   @id @default(uuid()) @db.Uuid
+  nome       String   @unique
+  coords     Json
+  observacao String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("area_operacional")
+}

@@ -1,0 +1,36 @@
+export const COR_AEROVIA_ALTA = "#60a5fa"
+export const COR_AEROVIA_BAIXA = "#34d399"
+export const COR_AEROVIA_URUGUAI = "#f59e0b"
+export const COR_AEROVIA_HOVER = "#ffffff"
+
+export const COR_AEROPORTO = "#94a3b8"
+export const COR_WAYPOINT = "#22c55e"
+export const COR_VOR = "#60a5fa"
+export const COR_DVOR = "#38bdf8"
+export const COR_VOR_DME = "#22c55e"
+export const COR_DVOR_DME = "#16a34a"
+export const COR_NDB = "#f59e0b"
+
+export const COR_ROTA_BASE = "#60a5fa"
+export const COR_ROTA_IMPACTADA = "#fb923c"
+export const COR_ROTA_CRUZA = "#a78bfa"
+export const COR_ROTA_SELECIONADA = "#ffffff"
+export const COR_ROTA_MANUAL = "#eab308"
+export const COR_ROTA_ORIGINAL = "#94a3b8"
+
+export const COR_AREA_RESTRICTED = "#f59e0b"
+export const COR_AREA_PROHIBITED = "#ef4444"
+export const COR_AREA_DANGER = "#a855f7"
+export const COR_AREA_DEFAULT = "#94a3b8"
+export const COR_AREA_DESTACADA = "#fde047"
+
+export const COR_NOTAM = "#ffd60a"
+export const COR_NOTAM_ALTO = "#f43f5e"
+export const COR_NOTAM_LIDO = "#16a34a"
+
+export const COR_AREA_MANUAL = "#ffd60a"
+export const COR_AREA_MANUAL_SELECIONADA = "#00ffff"
+export const COR_AREA_OPERACIONAL = "#e879f9"
+
+export const COR_FIR = "#ffffff"
+export const COR_FIR_MUNDO = "#2dd4bf"

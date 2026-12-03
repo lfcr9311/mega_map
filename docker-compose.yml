@@ -1,23 +1,61 @@
-# fmsnav em /map/. A porta 80 do EC2 e do Caddy do ~/fortran, que repassa /map*
-# para fmsnav:8001 pela rede dele (fortran_default). A raiz fica com o motor.
-# 127.0.0.1:8001 so serve para testar de dentro da maquina.
+name: mega_map
+
 services:
-  fmsnav:
-    build: .
-    image: fmsnav
+  db:
+    image: postgres:16
     restart: unless-stopped
     environment:
-      # rpl_back (NOTAMs); vazio = sem desvio de NOTAM
-      FMSNAV_RPL_BACK_URL: ${FMSNAV_RPL_BACK_URL:-}
-      FMSNAV_DEMO_NOTAMS: ${FMSNAV_DEMO_NOTAMS:-0}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: mega_map
+    ports:
+      - "127.0.0.1:${DB_PORT:-5499}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mega_map"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./back
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: back/.env
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/mega_map
+      PORT: "8000"
+      NAV_DATA_DIR: /app/data
+      AIRPORTS_URL: data/airports.csv
+      WAYPOINTS_URL: data/waypoint_aisweb.xlsx
+    volumes:
+      - ./back/data:/app/data
+
+  web:
+    build:
+      context: ./front
+      args:
+        BASE_PATH: /map/
+        API_URL: /map
+        NGINX_CONF: nginx.map.conf
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      API_UPSTREAM: http://api:8000
     ports:
       - "127.0.0.1:8001:8001"
-    volumes:
-      - ./data/build:/data:ro
-    networks: [fortran]
+    networks:
+      default: {}
+      fortran:
+        aliases: [fmsnav]
 
 networks:
-  # criada pelo docker compose do ~/fortran (precisa estar no ar antes)
   fortran:
     name: fortran_default
     external: true
+
+volumes:
+  postgres_data:

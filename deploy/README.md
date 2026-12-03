@@ -1,53 +1,43 @@
 # Deploy no EC2 (`/map`)
 
-O app responde inteiro sob `/map`: frontend em `/map/`, API em `/map/api`, docs em
-`/map/docs`. No EC2, o container publica `127.0.0.1:8001`. Quem atende a porta 80 só
-precisa repassar `/map/*` para `127.0.0.1:8001`, sem mexer no caminho. A raiz `/` continua
-com o outro app (Performance de Decolagem, `~/fortran`).
+O mega_map responde inteiro sob `/map`: tela em `/map/` e API em `/map/api`. O Caddy do
+`~/fortran` (porta 80/443) repassa `/map*` para `fmsnav:8001` pela rede `fortran_default`.
+O container `web` deste compose atende por esse nome, então o repositório do fortran não
+muda.
 
-A cada push na `master`, `.github/workflows/deploy.yml` roda os testes, entra no EC2 por
-SSH e roda `deploy/atualizar.sh`: `git pull`, `docker compose up -d --build`, conferência.
+Containers (`docker-compose.yml` da raiz):
 
-## Uma vez no EC2
+| serviço | o que é | porta no EC2 |
+|---|---|---|
+| `db` | Postgres 16 do mega_map | `127.0.0.1:5499` |
+| `api` | back (NestJS); aplica as migrations ao subir | só na rede interna |
+| `web` | front (nginx) em `/map/`, repassa `/map/api` para a `api` | `127.0.0.1:8001` |
 
-```bash
-git clone https://github.com/lfcr9311/mega_map.git ~/mega_map
-```
+A cada push na `master`, `.github/workflows/deploy.yml` compila back e front, entra no EC2
+por SSH e roda `deploy/atualizar.sh` (git pull, `docker compose up -d --build`, conferência).
 
-## Uma vez no seu computador
+## O que não vai para o Git (copiar do seu computador)
 
-O grafo não está no Git. Suba-o agora e a cada novo ciclo AIRAC:
-
-```bash
-make data
-make deploy-data EC2_KEY=~/CHAVE.pem
-```
-
-Chave só para o deploy, limitada a rodar o `atualizar.sh` deste repositório:
+- `back/.env`: chaves do AISWEB, FAA, Tomorrow.io, OpenAIP etc. O compose sobrescreve
+  `DATABASE_URL`, `PORT`, `NAV_DATA_DIR`, `AIRPORTS_URL` e `WAYPOINTS_URL`.
+- `back/data/build/`: grafos de navegação (`fms`, `decea`) e caches. Sem grafo o deploy
+  para com erro. A cada novo ciclo AIRAC, copie de novo.
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/gh_deploy_fmsnav -N "" -C github-actions-deploy-fmsnav
-echo "command=\"bash ~/mega_map/deploy/atualizar.sh\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $(cat ~/.ssh/gh_deploy_fmsnav.pub)" \
-  | ssh -i ~/CHAVE.pem -o IdentitiesOnly=yes ubuntu@ec2-3-137-219-87.us-east-2.compute.amazonaws.com 'cat >> ~/.ssh/authorized_keys'
+K=~/Downloads/SSH.pem
+H=ubuntu@ec2-3-137-219-87.us-east-2.compute.amazonaws.com
+cd ~/Documents/Azul/mega_map
+scp -i $K -o IdentitiesOnly=yes back/.env $H:mega_map/back/.env
+rsync -av -e "ssh -i $K -o IdentitiesOnly=yes" --exclude tomorrow/ back/data/build/ $H:mega_map/back/data/build/
 ```
 
-`-o IdentitiesOnly=yes` garante que o ssh use só a chave indicada. Sem isso, ele pode usar
-a chave de deploy do fortran, e essa dispara o deploy dele.
+`-o IdentitiesOnly=yes` garante que o ssh use só a chave indicada. Sem isso ele pode usar
+uma chave de deploy (fortran, mega_map), e essas só disparam o deploy.
 
-## Uma vez no GitHub: secrets
+## Dia a dia, no EC2 (`~/mega_map`)
 
-```bash
-R=lfcr9311/mega_map
-H=ec2-3-137-219-87.us-east-2.compute.amazonaws.com
-gh secret set EC2_HOST -R $R -b "$H"
-gh secret set EC2_USER -R $R -b "ubuntu"
-gh secret set EC2_SSH_KEY -R $R < ~/.ssh/gh_deploy_fmsnav
-ssh-keyscan -t ed25519 $H | gh secret set EC2_KNOWN_HOSTS -R $R
-```
-
-## Dia a dia
-
-No EC2, em `~/mega_map`:
-- `docker compose logs -f fmsnav`: log do servidor
+- `docker compose logs -f api`: log da API
+- `docker compose ps`: estado dos containers
 - `bash deploy/atualizar.sh`: o mesmo deploy, rodado à mão
-- `.env` (opcional): `FMSNAV_RPL_BACK_URL=...` liga o desvio de NOTAMs
+- `psql -h 127.0.0.1 -p 5499 -U postgres mega_map`: banco (senha `postgres`, ou
+  `DB_PASSWORD` de um `.env` na raiz)

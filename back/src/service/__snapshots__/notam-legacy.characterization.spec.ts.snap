@@ -1,0 +1,759 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`caracterizacao: RPL horarios, velocidade, nivel e rota 1`] = `
+{
+  "decorrido": [
+    177,
+    177,
+    177,
+    177,
+    0,
+  ],
+  "hora": [
+    "2200",
+    "0930",
+    "0930",
+    "2200",
+    "",
+    "abc",
+  ],
+  "nivel": [
+    "350",
+    "350",
+    "350",
+    "A045",
+    "VFR",
+    "",
+  ],
+  "rota": [
+    "NIBRU",
+    "KEVUN",
+    "SBRF",
+    "KEVUN",
+  ],
+  "somarHoras": [
+    "0057",
+    "1100",
+  ],
+  "somarMinutos": [
+    "0057",
+    "0010",
+    "0000",
+  ],
+  "velocidade": [
+    459,
+    0,
+    0,
+    459,
+    0,
+  ],
+}
+`;
+
+exports[`caracterizacao: RPL linha CSV do RPL: colunas 1`] = `
+[
+  "+",
+  "221026",
+  "281026",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "0",
+  "AZU2000",
+  "A321",
+  "M",
+  "SBGR",
+  "2200",
+  "N0459",
+  "F350",
+  "NIBRU UZ171 KEVUN",
+  "SBRF",
+  "0257",
+  "EQPT/SDE3FGIRWY/LB1",
+  "",
+  "",
+]
+`;
+
+exports[`caracterizacao: RPL linha CSV do RPL: rota 1`] = `
+{
+  "coords_latlon": [
+    [
+      -23.4356,
+      -46.4731,
+    ],
+    [
+      -21.5,
+      -44.9,
+    ],
+    [
+      -12.1,
+      -38.7,
+    ],
+    [
+      -8.1265,
+      -34.9236,
+    ],
+  ],
+  "destino": "SBRF",
+  "eet": "0257",
+  "eobt": "2200",
+  "estimados": [
+    {
+      "distancia_acumulada_nm": 0,
+      "estimado": "2200",
+      "ident": "SBGR",
+      "latitude": -23.4356,
+      "longitude": -46.4731,
+      "tempo_acumulado_min": 0,
+    },
+    {
+      "distancia_acumulada_nm": 145.3,
+      "estimado": "2223",
+      "ident": "NIBRU",
+      "latitude": -21.5,
+      "longitude": -44.9,
+      "tempo_acumulado_min": 23,
+    },
+    {
+      "distancia_acumulada_nm": 812.5,
+      "estimado": "0006",
+      "ident": "KEVUN",
+      "latitude": -12.1,
+      "longitude": -38.7,
+      "tempo_acumulado_min": 126,
+    },
+    {
+      "distancia_acumulada_nm": 1139.2,
+      "estimado": "0057",
+      "ident": "SBRF",
+      "latitude": -8.1265,
+      "longitude": -34.9236,
+      "tempo_acumulado_min": 177,
+    },
+  ],
+  "eta": "0057",
+  "ident": "AZU2000",
+  "linha_original": "+;221026;281026;1;2;3;4;5;6;0;AZU2000;A321;M;SBGR;2200;N0459;F350;NIBRU UZ171 KEVUN;SBRF;0257;EQPT/SDE3FGIRWY/LB1;;",
+  "nivel_voo": "N0459 350",
+  "origem": "SBGR",
+  "rota_texto": "NIBRU KEVUN",
+  "tipo_anv": "A321",
+}
+`;
+
+exports[`caracterizacao: RPL linha da planilha de waypoints 1`] = `
+[
+  {
+    "ident": "NIBRU",
+    "latitude": -21.5,
+    "longitude": -44.9,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`caracterizacao: RPL registros do RPL em texto: registros 1`] = `
+[
+  "221026 281026 1234560 AZU2001 A321 M SBKP2200 N0459 F350 NIBRU UZ171 KEVUN SBRF0257 EQPT/SDE3FGIRWY",
+  "221026 281026 0000067 AZU2002 E295 M SBRF1000 N0440 F330 KEVUN NIBRU SBGR0300 CONTINUACAO EET/SBRE0109",
+]
+`;
+
+exports[`caracterizacao: RPL registros do RPL em texto: rotas 1`] = `
+[
+  {
+    "coords_latlon": [
+      [
+        -23.0069,
+        -47.1344,
+      ],
+      [
+        -21.5,
+        -44.9,
+      ],
+      [
+        -12.1,
+        -38.7,
+      ],
+      [
+        -8.1265,
+        -34.9236,
+      ],
+    ],
+    "destino": "SBRF",
+    "eet": "0257",
+    "eobt": "2200",
+    "estimados": [
+      {
+        "distancia_acumulada_nm": 0,
+        "estimado": "2200",
+        "ident": "SBKP",
+        "latitude": -23.0069,
+        "longitude": -47.1344,
+        "tempo_acumulado_min": 0,
+      },
+      {
+        "distancia_acumulada_nm": 153.6,
+        "estimado": "2224",
+        "ident": "NIBRU",
+        "latitude": -21.5,
+        "longitude": -44.9,
+        "tempo_acumulado_min": 24,
+      },
+      {
+        "distancia_acumulada_nm": 820.8,
+        "estimado": "0007",
+        "ident": "KEVUN",
+        "latitude": -12.1,
+        "longitude": -38.7,
+        "tempo_acumulado_min": 127,
+      },
+      {
+        "distancia_acumulada_nm": 1147.5,
+        "estimado": "0057",
+        "ident": "SBRF",
+        "latitude": -8.1265,
+        "longitude": -34.9236,
+        "tempo_acumulado_min": 177,
+      },
+    ],
+    "eta": "0057",
+    "ident": "AZU2001",
+    "linha_original": "221026 281026 1234560 AZU2001 A321 M SBKP2200 N0459 F350 NIBRU UZ171 KEVUN SBRF0257 EQPT/SDE3FGIRWY",
+    "nivel_voo": "N0459 350",
+    "origem": "SBKP",
+    "rota_texto": "NIBRU KEVUN",
+    "tipo_anv": "A321",
+  },
+  {
+    "coords_latlon": [
+      [
+        -8.1265,
+        -34.9236,
+      ],
+      [
+        -12.1,
+        -38.7,
+      ],
+      [
+        -21.5,
+        -44.9,
+      ],
+      [
+        -23.4356,
+        -46.4731,
+      ],
+    ],
+    "destino": "SBGR",
+    "eet": "0300",
+    "eobt": "1000",
+    "estimados": [
+      {
+        "distancia_acumulada_nm": 0,
+        "estimado": "1000",
+        "ident": "SBRF",
+        "latitude": -8.1265,
+        "longitude": -34.9236,
+        "tempo_acumulado_min": 0,
+      },
+      {
+        "distancia_acumulada_nm": 326.7,
+        "estimado": "1052",
+        "ident": "KEVUN",
+        "latitude": -12.1,
+        "longitude": -38.7,
+        "tempo_acumulado_min": 52,
+      },
+      {
+        "distancia_acumulada_nm": 993.9,
+        "estimado": "1237",
+        "ident": "NIBRU",
+        "latitude": -21.5,
+        "longitude": -44.9,
+        "tempo_acumulado_min": 157,
+      },
+      {
+        "distancia_acumulada_nm": 1139.2,
+        "estimado": "1300",
+        "ident": "SBGR",
+        "latitude": -23.4356,
+        "longitude": -46.4731,
+        "tempo_acumulado_min": 180,
+      },
+    ],
+    "eta": "1300",
+    "ident": "AZU2002",
+    "linha_original": "221026 281026 0000067 AZU2002 E295 M SBRF1000 N0440 F330 KEVUN NIBRU SBGR0300 CONTINUACAO EET/SBRE0109",
+    "nivel_voo": "N0440 330",
+    "origem": "SBRF",
+    "rota_texto": "KEVUN NIBRU",
+    "tipo_anv": "E295",
+  },
+]
+`;
+
+exports[`caracterizacao: classificacao do NOTAM datas do NOTAM 1`] = `
+[
+  [
+    "2610241430",
+    "2026-10-24T14:30:00.000Z",
+  ],
+  [
+    "2610241430EST",
+    "2026-10-24T14:30:00.000Z",
+  ],
+  [
+    "PERM",
+    null,
+  ],
+  [
+    "UFN",
+    null,
+  ],
+  [
+    "",
+    null,
+  ],
+  [
+    "2026-10-24T14:30:00Z",
+    "2026-10-24T14:30:00.000Z",
+  ],
+  [
+    "lixo",
+    null,
+  ],
+]
+`;
+
+exports[`caracterizacao: classificacao do NOTAM deve desenhar e tipo de area 1`] = `
+[
+  [
+    "QRTCA",
+    "",
+    true,
+    "RESTRICTED",
+  ],
+  [
+    "QRDCA",
+    "",
+    true,
+    "DANGER",
+  ],
+  [
+    "QRPCA",
+    "",
+    true,
+    "PROHIBITED",
+  ],
+  [
+    "QRRCA",
+    "",
+    true,
+    "RESTRICTED",
+  ],
+  [
+    "QWMLW",
+    "",
+    true,
+    "DANGER",
+  ],
+  [
+    "QMRLC",
+    "",
+    false,
+    "OTHER",
+  ],
+  [
+    "QAFTT",
+    "",
+    false,
+    "OTHER",
+  ],
+  [
+    "QOBCE",
+    "",
+    false,
+    "OTHER",
+  ],
+  [
+    "QRTCA",
+    "PERM",
+    false,
+    "RESTRICTED",
+  ],
+]
+`;
+
+exports[`caracterizacao: geometria do NOTAM arco no texto E 1`] = `
+{
+  "center": null,
+  "coords": [
+    [
+      -23.5,
+      -46.5,
+    ],
+    [
+      -23.5,
+      -46,
+    ],
+    [
+      -23.442372,
+      -46.112829,
+    ],
+    [
+      -23.452679,
+      -46.123419,
+    ],
+    [
+      -23.462123,
+      -46.134927,
+    ],
+    [
+      -23.470634,
+      -46.147269,
+    ],
+    [
+      -23.478152,
+      -46.160356,
+    ],
+    [
+      -23.484621,
+      -46.174094,
+    ],
+    [
+      -23.489996,
+      -46.188383,
+    ],
+    [
+      -23.494236,
+      -46.203119,
+    ],
+    [
+      -23.497311,
+      -46.218195,
+    ],
+    [
+      -23.499198,
+      -46.233502,
+    ],
+    [
+      -23.499885,
+      -46.248929,
+    ],
+    [
+      -23.499365,
+      -46.264363,
+    ],
+    [
+      -23.497644,
+      -46.279694,
+    ],
+    [
+      -23.494732,
+      -46.294809,
+    ],
+    [
+      -23.490652,
+      -46.309598,
+    ],
+    [
+      -23.485433,
+      -46.323955,
+    ],
+    [
+      -23.479113,
+      -46.337775,
+    ],
+    [
+      -23.471737,
+      -46.350959,
+    ],
+    [
+      -23.46336,
+      -46.36341,
+    ],
+    [
+      -23.454042,
+      -46.375038,
+    ],
+    [
+      -23.44385,
+      -46.38576,
+    ],
+    [
+      -23.432859,
+      -46.395497,
+    ],
+    [
+      -23.421148,
+      -46.40418,
+    ],
+    [
+      -23.408802,
+      -46.411745,
+    ],
+    [
+      -23.395911,
+      -46.418139,
+    ],
+    [
+      -23.382567,
+      -46.423315,
+    ],
+    [
+      -23.368868,
+      -46.427236,
+    ],
+    [
+      -23.354913,
+      -46.429875,
+    ],
+    [
+      -23.340802,
+      -46.431212,
+    ],
+    [
+      -23.326638,
+      -46.431238,
+    ],
+    [
+      -23.312523,
+      -46.429954,
+    ],
+    [
+      -23.298559,
+      -46.427368,
+    ],
+    [
+      -23.284848,
+      -46.423501,
+    ],
+    [
+      -23.271488,
+      -46.418381,
+    ],
+    [
+      -23.258575,
+      -46.412045,
+    ],
+    [
+      -23.246203,
+      -46.404538,
+    ],
+    [
+      -23.234462,
+      -46.395917,
+    ],
+    [
+      -23.223436,
+      -46.386242,
+    ],
+    [
+      -23.213204,
+      -46.375585,
+    ],
+    [
+      -23.20384,
+      -46.364021,
+    ],
+    [
+      -23.195413,
+      -46.351636,
+    ],
+    [
+      -23.187982,
+      -46.338517,
+    ],
+    [
+      -23.181601,
+      -46.324761,
+    ],
+    [
+      -23.176317,
+      -46.310466,
+    ],
+    [
+      -23.172167,
+      -46.295735,
+    ],
+    [
+      -23.169181,
+      -46.280674,
+    ],
+    [
+      -23.16738,
+      -46.265392,
+    ],
+    [
+      -23.333333,
+      -46.25,
+    ],
+    [
+      -23.166667,
+      -46,
+    ],
+    [
+      -23,
+      -46.5,
+    ],
+    [
+      -23.5,
+      -46.5,
+    ],
+  ],
+  "parser": "textE-dms",
+  "radius_m": null,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM circulo no campo geo 1`] = `
+{
+  "center": [
+    -23.5,
+    -46.5,
+  ],
+  "coords": [],
+  "parser": "circle",
+  "radius_m": 18520,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM fronteira terrestre nao suportada 1`] = `
+{
+  "center": null,
+  "coords": [],
+  "parser": "border-closure-unsupported",
+  "radius_m": null,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM geojson no campo geo 1`] = `
+{
+  "center": null,
+  "coords": [
+    [
+      -23,
+      -46,
+    ],
+    [
+      -23,
+      -45,
+    ],
+    [
+      -22,
+      -45,
+    ],
+    [
+      -23,
+      -46,
+    ],
+  ],
+  "parser": "geojson",
+  "radius_m": null,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM poligono no texto E 1`] = `
+{
+  "center": null,
+  "coords": [
+    [
+      -23.5,
+      -46.5,
+    ],
+    [
+      -23.5,
+      -46,
+    ],
+    [
+      -23,
+      -46,
+    ],
+    [
+      -23,
+      -46.5,
+    ],
+    [
+      -23.5,
+      -46.5,
+    ],
+  ],
+  "parser": "textE-dms",
+  "radius_m": null,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM poligono sem barra e com decimais 1`] = `
+{
+  "center": null,
+  "coords": [
+    [
+      -10.258472,
+      -45.172292,
+    ],
+    [
+      -10.258333,
+      -44.172222,
+    ],
+    [
+      -9.258333,
+      -44.172222,
+    ],
+    [
+      -10.258472,
+      -45.172292,
+    ],
+  ],
+  "parser": "textE-dms",
+  "radius_m": null,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM q-code ignorado 1`] = `
+{
+  "center": null,
+  "coords": [],
+  "parser": "ignored-qcode",
+  "radius_m": null,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM sem geometria 1`] = `
+{
+  "center": null,
+  "coords": [],
+  "parser": "none",
+  "radius_m": null,
+}
+`;
+
+exports[`caracterizacao: geometria do NOTAM wkt no campo geo 1`] = `
+{
+  "center": null,
+  "coords": [
+    [
+      -23,
+      -46,
+    ],
+    [
+      -23,
+      -45,
+    ],
+    [
+      -22,
+      -45,
+    ],
+    [
+      -23,
+      -46,
+    ],
+  ],
+  "parser": "wkt",
+  "radius_m": null,
+}
+`;

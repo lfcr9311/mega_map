@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    environment:
+      # a API roda no compose do repositorio back, publicada na maquina
+      API_UPSTREAM: http://host.docker.internal:8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      # WEB_BIND=0.0.0.0 publica para a rede; WEB_PORT muda a porta
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"

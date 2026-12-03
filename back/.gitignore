@@ -1,0 +1,14 @@
+/dist
+/node_modules
+/coverage
+*.tsbuildinfo
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+/src/generated/
+
+# binarios proprietarios do FMS, cache da eAIP e grafos compilados
+/data/cycles/
+/data/build/

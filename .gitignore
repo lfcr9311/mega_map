@@ -1,17 +1,8 @@
-# python
-backend/.venv/
-__pycache__/
-*.egg-info/
-backend/build/
-.pytest_cache/
-
-# node
-frontend/node_modules/
-frontend/dist/
-
-# dados gerados e binarios do ciclo (proprietarios)
-data/build/
-data/cycles/**/*.zip
-
-# legado
-fmsnav_export_9739/out/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+/data/

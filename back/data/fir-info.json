@@ -1,0 +1,15 @@
+{
+  "_formato": "Uma entrada por FIR em 'firs', pelo indicativo ICAO (SBBS, SYGC, TTZP, KZMA...). 'itens' são blocos livres com título e texto; 'destaque': true chama atenção no painel. 'nome' e 'pais' substituem os da fonte do mapa. O arquivo é relido quando muda, sem reiniciar a API. A chave '_exemplo' é ignorada.",
+  "_exemplo": {
+    "ident": "XXXX",
+    "nome": "Nome da FIR",
+    "pais": "País",
+    "fonte": "De onde veio a informação (AIP, carta, circular...)",
+    "atualizado_em": "2026-11-11",
+    "itens": [
+      { "titulo": "Frequências", "texto": "..." },
+      { "titulo": "Requisitos de entrada", "texto": "...", "destaque": true }
+    ]
+  },
+  "firs": []
+}
