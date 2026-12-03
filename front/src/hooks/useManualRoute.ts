@@ -8,6 +8,7 @@ export type ManualRouteInput = {
   horario_decolagem?: string
   velocidade_media_kt?: number
   desviar?: boolean
+  desviar_de?: ("NOTAM" | "MANUAL")[]
   avoid_notam_ids?: string[]
 }
 

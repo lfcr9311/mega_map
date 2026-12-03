@@ -8,6 +8,7 @@ export type ManualRouteRequestModel = {
   velocidade_media_kt?: number
   source?: string
   desviar?: boolean
+  desviar_de?: ('NOTAM' | 'MANUAL')[]
   avoid_notam_ids?: string[]
 }
 

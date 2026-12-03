@@ -746,6 +746,7 @@ export async function postManualRoute(payload: {
   velocidade_media_kt?: number
   source?: string | null
   desviar?: boolean
+  desviar_de?: ("NOTAM" | "MANUAL")[]
   avoid_notam_ids?: string[]
 }): Promise<ManualRouteResponse> {
   return request<ManualRouteResponse>("/api/notams/manual-route", {

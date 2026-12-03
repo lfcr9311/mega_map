@@ -262,13 +262,16 @@ export class ManualRouteService {
     namedPoints: ManualRouteNamedPointModel[],
     body: ManualRouteRequestModel,
   ): Promise<{ coords: LatLon[]; nomeados: ManualRouteNamedPointModel[]; info: ManualRouteDetourModel } | null> {
-    const { zones: notams } = await this.notamZones.current()
-    const escolhidos = Array.isArray(body.avoid_notam_ids) ? new Set(body.avoid_notam_ids) : null
-    const zonas = [
-      ...(escolhidos ? notams.filter((z) => escolhidos.has(z.id)) : notams),
-      ...(await this.areasOperacionais.zonas()),
-      ...(await this.areasManuais.zonas()),
-    ]
+    const de = new Set(Array.isArray(body.desviar_de) ? body.desviar_de : ['NOTAM', 'MANUAL'])
+    const zonas: { id: string; polygon: LatLon[] }[] = []
+    if (de.has('NOTAM')) {
+      const { zones: notams } = await this.notamZones.current()
+      const escolhidos = Array.isArray(body.avoid_notam_ids) ? new Set(body.avoid_notam_ids) : null
+      zonas.push(...(escolhidos ? notams.filter((z) => escolhidos.has(z.id)) : notams))
+    }
+    if (de.has('MANUAL')) {
+      zonas.push(...(await this.areasManuais.zonas()), ...(await this.areasOperacionais.zonas()))
+    }
     if (!zonas.length) return null
 
     const graph = this.grafoDesvio(body.source)

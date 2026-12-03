@@ -8,6 +8,15 @@ import { SectionCard } from "./SectionCard"
 
 type Props = { manualRoute: ManualRoute; source: string | null; notams: AreaNotamCsv[] }
 
+type Desvio = "AMBAS" | "MANUAL" | "NOTAM" | "NENHUM"
+
+const DESVIAR_DE: Record<Desvio, ("NOTAM" | "MANUAL")[]> = {
+  AMBAS: ["NOTAM", "MANUAL"],
+  MANUAL: ["MANUAL"],
+  NOTAM: ["NOTAM"],
+  NENHUM: []
+}
+
 async function notamsDoVoo(p: {
   source: string | null
   notams: AreaNotamCsv[]
@@ -51,7 +60,7 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
   const [horarioDecolagem, setHorarioDecolagem] = useState("")
   const [velocidadeMedia, setVelocidadeMedia] = useState("")
   const [nivel, setNivel] = useState("")
-  const [desviar, setDesviar] = useState(true)
+  const [desvio, setDesvio] = useState<Desvio>("AMBAS")
   const [resumoDesvio, setResumoDesvio] = useState("")
   const [enviado, setEnviado] = useState<{ horario?: string; velocidade?: number }>({})
 
@@ -61,7 +70,7 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
   return (
     <SectionCard title="Rota manual">
       <p className="hint">
-        Informe a rota como no plano de voo. Os trechos que entram em NOTAM, área manual ou área operacional são trocados por um
+        Informe a rota como no plano de voo. Os trechos que entram nas áreas escolhidas em "Desviar de" são trocados por um
         desvio por fixos (aerovia ou DCT).
       </p>
 
@@ -69,7 +78,8 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
         onSubmit={async (e) => {
           e.preventDefault()
           setEnviado({ horario: horarioDecolagem || undefined, velocidade: velocidadeMedia ? Number(velocidadeMedia) : undefined })
-          const filtro = desviar
+          const desviarDe = DESVIAR_DE[desvio]
+          const filtro = desviarDe.includes("NOTAM")
             ? await notamsDoVoo({ source, notams, origem: origem.trim(), destino: destino.trim(), hora: horarioDecolagem, nivel })
             : { resumo: "" }
           setResumoDesvio(filtro.resumo)
@@ -79,7 +89,8 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
             rota: rota.trim(),
             horario_decolagem: horarioDecolagem || undefined,
             velocidade_media_kt: velocidadeMedia ? Number(velocidadeMedia) : undefined,
-            desviar,
+            desviar: desviarDe.length > 0,
+            desviar_de: desviarDe,
             avoid_notam_ids: filtro.ids
           })
         }}
@@ -160,10 +171,20 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
               inputMode="numeric"
             />
           </div>
-          <label className="checkbox-row">
-            <input type="checkbox" checked={desviar} onChange={(e) => setDesviar(e.target.checked)} />
-            Desviar de NOTAM e áreas manuais e operacionais
-          </label>
+          <div>
+            <label className="label" htmlFor="manual-desvio">Desviar de</label>
+            <select
+              id="manual-desvio"
+              className="select"
+              value={desvio}
+              onChange={(e) => setDesvio(e.target.value as Desvio)}
+            >
+              <option value="AMBAS">Áreas manuais e NOTAM</option>
+              <option value="MANUAL">Só áreas manuais</option>
+              <option value="NOTAM">Só NOTAM</option>
+              <option value="NENHUM">Não desviar</option>
+            </select>
+          </div>
         </div>
 
         <div className="button-row">
