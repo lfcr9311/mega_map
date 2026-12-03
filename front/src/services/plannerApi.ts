@@ -135,8 +135,8 @@ export const plannerApi = {
   airport: (source: string | null, icao: string) =>
     request<AirportDetail>(`/airports/${encodeURIComponent(icao)}?${qs({ source })}`),
 
-  procedures: (source: string | null, icao: string, kind: "SID" | "STAR") =>
-    request<Procedure[]>(`/airports/${encodeURIComponent(icao)}/procedures?${qs({ kind, source })}`),
+  procedures: (source: string | null, icao: string, kind: "SID" | "STAR", runway?: string | null) =>
+    request<Procedure[]>(`/airports/${encodeURIComponent(icao)}/procedures?${qs({ kind, source, runway })}`),
 
   network: (source: string | null, bbox: Bbox, fixes: boolean, level: AirwayLevel | null, signal?: AbortSignal) =>
     request<Network>(`/network?${qs({ ...bbox, fixes, level, source })}`, { signal }),

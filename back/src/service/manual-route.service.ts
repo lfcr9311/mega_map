@@ -7,6 +7,14 @@ import type { NavGraph } from '../nav/graph/nav-graph'
 import { directFromEnv } from '../nav/routing/astar'
 import { Avoidance, AvoidZone } from '../nav/routing/avoidance'
 import { desviarRota } from '../nav/routing/detour'
+import {
+  filterByRunway,
+  findOption,
+  ProcedureOption,
+  procedureOptions,
+  SID,
+  STAR,
+} from '../nav/routing/procedures'
 import { NotamZonesService } from '../nav/planner/notam-zones.service'
 import { AreaOperacionalService } from './area-operacional.service'
 import { ManualAreaService } from './manual-area.service'
@@ -23,6 +31,8 @@ import {
   ManualRouteRequestModel,
   ManualRouteResponseModel,
   ManualRouteSegmentModel,
+  ManualRouteProcedureModel,
+  ManualRouteProceduresModel,
   ManualRouteWaypointModel,
 } from '../models/notams/manual-route.model'
 
@@ -40,7 +50,11 @@ type ManualRouteNamedPointModel = {
 
 type ManualRouteData = {
   resolvePoint(ident: string, near?: LatLon): ManualRoutePointModel | null
-  airwaySegment(airway: string, from: ManualRoutePointModel, to: ManualRoutePointModel): LatLon[]
+  airwaySegment(
+    airway: string,
+    from: ManualRoutePointModel,
+    to: ManualRoutePointModel,
+  ): LatLon[]
 }
 
 @Injectable()
@@ -68,8 +82,7 @@ export class ManualRouteService {
     'https://geoaisweb.decea.mil.br/geoserver/ICA/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=ICA%3Andb'
 
   private readonly airportsUrl =
-    process.env.AIRPORTS_URL ||
-    'https://ourairports.com/data/airports.csv'
+    process.env.AIRPORTS_URL || 'https://ourairports.com/data/airports.csv'
 
   private readonly parser = new XMLParser({
     ignoreAttributes: false,
@@ -91,10 +104,14 @@ export class ManualRouteService {
     private readonly areasManuais: ManualAreaService,
   ) {}
 
-  async buildRoute(body: ManualRouteRequestModel): Promise<ManualRouteResponseModel> {
+  async buildRoute(
+    body: ManualRouteRequestModel,
+  ): Promise<ManualRouteResponseModel> {
     const origem = this.normalizeIdent(body.origem)
     const destino = this.normalizeIdent(body.destino)
-    const rota = String(body.rota ?? '').trim().toUpperCase()
+    const rota = String(body.rota ?? '')
+      .trim()
+      .toUpperCase()
 
     if (!origem) {
       throw new BadRequestException('Origem obrigatória')
@@ -125,8 +142,10 @@ export class ManualRouteService {
     }
 
     const tokens = this.tokenizeRoute(rota)
+    const proc = this.escolherProcedimentos(body, origem, destino, tokens)
     const coords: LatLon[] = []
-    const resolve = (ident: string) => data.resolvePoint(ident, coords[coords.length - 1])
+    const resolve = (ident: string) =>
+      data.resolvePoint(ident, coords[coords.length - 1])
     const segmentos: ManualRouteSegmentModel[] = []
     const pontosResolvidos: string[] = []
     const namedPoints: ManualRouteNamedPointModel[] = []
@@ -134,6 +153,16 @@ export class ManualRouteService {
     this.pushCoord(coords, [origemPoint.latitude, origemPoint.longitude])
     this.pushIdent(pontosResolvidos, origem)
     this.addNamedPoint(namedPoints, origem, coords.length)
+    if (proc.sid)
+      this.inserirProcedimento(
+        proc.graph!,
+        proc.sid,
+        'SID',
+        coords,
+        namedPoints,
+        pontosResolvidos,
+        segmentos,
+      )
 
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i]
@@ -147,18 +176,24 @@ export class ManualRouteService {
         const next = tokens[i + 1]
 
         if (!previous || !next) {
-          throw new BadRequestException(`Aerovia sem ponto inicial/final: ${token}`)
+          throw new BadRequestException(
+            `Aerovia sem ponto inicial/final: ${token}`,
+          )
         }
 
         const fromPoint = resolve(previous)
         const toPoint = resolve(next)
 
         if (!fromPoint) {
-          throw new BadRequestException(`Ponto inicial da aerovia não encontrado: ${previous}`)
+          throw new BadRequestException(
+            `Ponto inicial da aerovia não encontrado: ${previous}`,
+          )
         }
 
         if (!toPoint) {
-          throw new BadRequestException(`Ponto final da aerovia não encontrado: ${next}`)
+          throw new BadRequestException(
+            `Ponto final da aerovia não encontrado: ${next}`,
+          )
         }
 
         const segmentCoords = data.airwaySegment(token, fromPoint, toPoint)
@@ -224,6 +259,16 @@ export class ManualRouteService {
       })
     }
 
+    if (proc.star)
+      this.inserirProcedimento(
+        proc.graph!,
+        proc.star,
+        'STAR',
+        coords,
+        namedPoints,
+        pontosResolvidos,
+        segmentos,
+      )
     this.pushCoord(coords, [destinoPoint.latitude, destinoPoint.longitude])
     this.pushIdent(pontosResolvidos, destino)
     this.addNamedPoint(namedPoints, destino, coords.length)
@@ -232,7 +277,10 @@ export class ManualRouteService {
       throw new BadRequestException('Rota sem coordenadas suficientes')
     }
 
-    const desvio = body.desviar === false ? null : await this.desviar(coords, namedPoints, body)
+    const desvio =
+      body.desviar === false
+        ? null
+        : await this.desviar(coords, namedPoints, body)
     const rotaCoords = desvio?.coords ?? coords
     const rotaNomeados = desvio?.nomeados ?? namedPoints
 
@@ -254,30 +302,214 @@ export class ManualRouteService {
       distancia_total_nm: this.round(this.totalDistanceNm(finalCoords), 2),
       ...(estimativas ? { estimativas } : {}),
       ...(desvio ? { desvio: desvio.info } : {}),
+      ...(proc.info ? { procedimentos: proc.info } : {}),
     }
+  }
+
+  private escolherProcedimentos(
+    body: ManualRouteRequestModel,
+    origem: string,
+    destino: string,
+    tokens: string[],
+  ) {
+    type Escolha = { opt: ProcedureOption; pista: string | null }
+    const vazio = {
+      graph: null as NavGraph | null,
+      sid: null as Escolha | null,
+      star: null as Escolha | null,
+      info: null as ManualRouteProceduresModel | null,
+    }
+    const pedidoSid = body.sid?.trim() || null
+    const pedidoStar = body.star?.trim() || null
+
+    let graph: NavGraph
+    try {
+      graph = this.grafoDesvio(body.source)
+    } catch {
+      return vazio
+    }
+    const sids = procedureOptions(graph, origem, SID)
+    const stars = procedureOptions(graph, destino, STAR)
+    const avisos: string[] = []
+
+    const fixos = tokens.filter((t) => !this.isSkipToken(t))
+    const primeiro = fixos[0]
+    if (primeiro && sids.some((o) => o.name === primeiro)) {
+      tokens.splice(tokens.indexOf(primeiro), 1)
+      fixos.shift()
+    }
+    const ultimo = fixos[fixos.length - 1]
+    if (ultimo && stars.some((o) => o.name === ultimo)) {
+      tokens.splice(tokens.lastIndexOf(ultimo), 1)
+      fixos.pop()
+    }
+    const nomeSid =
+      primeiro && sids.some((o) => o.name === primeiro) ? primeiro : null
+    const nomeStar =
+      ultimo && stars.some((o) => o.name === ultimo) ? ultimo : null
+    if (!pedidoSid && !pedidoStar && !nomeSid && !nomeStar) return vazio
+
+    const pistaSaida = body.pista_saida?.trim() || null
+    const pistaChegada = body.pista_chegada?.trim() || null
+    const fixoSaida = fixos.find((t) => !this.isAirwayToken(t)) ?? null
+    const fixoChegada =
+      [...fixos].reverse().find((t) => !this.isAirwayToken(t)) ?? null
+
+    const escolher = (
+      opts: ProcedureOption[],
+      pedido: string | null,
+      nome: string | null,
+      pista: string | null,
+      fixo: string | null,
+      tipo: 'SID' | 'STAR',
+    ): Escolha | null => {
+      const ponta = (o: ProcedureOption) => {
+        const c = o.chain(pista)
+        return c.length
+          ? graph.idents[tipo === 'SID' ? c[c.length - 1] : c[0]]
+          : null
+      }
+      if (pedido && pedido !== 'auto') {
+        const opt = findOption(opts, pedido)
+        if (!opt) {
+          avisos.push(
+            `${tipo} ${pedido} não existe em ${tipo === 'SID' ? origem : destino}.`,
+          )
+          return null
+        }
+        if (fixo && ponta(opt) !== fixo) {
+          avisos.push(
+            `A ${tipo} ${opt.label} ${tipo === 'SID' ? 'termina' : 'começa'} em ${ponta(opt)}, não em ${fixo}: ligada por DCT.`,
+          )
+        }
+        return { opt, pista }
+      }
+      const candidatos = filterByRunway(
+        nome ? opts.filter((o) => o.name === nome) : opts,
+        pista,
+      )
+      const opt =
+        candidatos.find((o) => fixo && ponta(o) === fixo) ??
+        (nome ? (candidatos[0] ?? null) : null)
+      if (!opt) {
+        avisos.push(
+          `Nenhuma ${tipo} de ${tipo === 'SID' ? origem : destino}${pista ? ` (RWY ${pista})` : ''} ` +
+            `${tipo === 'SID' ? 'termina' : 'começa'} em ${fixo ?? '?'}.`,
+        )
+        return null
+      }
+      return { opt, pista }
+    }
+
+    const sid =
+      pedidoSid || nomeSid
+        ? escolher(sids, pedidoSid, nomeSid, pistaSaida, fixoSaida, 'SID')
+        : null
+    const star =
+      pedidoStar || nomeStar
+        ? escolher(
+            stars,
+            pedidoStar,
+            nomeStar,
+            pistaChegada,
+            fixoChegada,
+            'STAR',
+          )
+        : null
+    const out = (e: Escolha | null): ManualRouteProcedureModel | null =>
+      e
+        ? {
+            nome: e.opt.name,
+            transicao: e.opt.entry.transition,
+            pista: e.pista,
+            pontos: e.opt.chain(e.pista).map((n) => graph.idents[n]),
+          }
+        : null
+    return {
+      graph,
+      sid,
+      star,
+      info: { sid: out(sid), star: out(star), avisos },
+    }
+  }
+
+  private inserirProcedimento(
+    graph: NavGraph,
+    escolha: { opt: ProcedureOption; pista: string | null },
+    tipo: 'SID' | 'STAR',
+    coords: LatLon[],
+    namedPoints: ManualRouteNamedPointModel[],
+    pontosResolvidos: string[],
+    segmentos: ManualRouteSegmentModel[],
+  ) {
+    const chain = escolha.opt.chain(escolha.pista)
+    if (!chain.length) return
+    const trecho: LatLon[] = chain.map((n) => [graph.lats[n], graph.lons[n]])
+    for (let k = 0; k < chain.length; k++) {
+      this.pushCoord(coords, trecho[k])
+      this.addNamedPoint(namedPoints, graph.idents[chain[k]], coords.length)
+    }
+    const de = graph.idents[chain[0]]
+    const para = graph.idents[chain[chain.length - 1]]
+    if (tipo === 'SID') {
+      this.pushIdent(pontosResolvidos, escolha.opt.name)
+      this.pushIdent(pontosResolvidos, para)
+    } else {
+      this.pushIdent(pontosResolvidos, de)
+      this.pushIdent(pontosResolvidos, escolha.opt.name)
+    }
+    segmentos.push({
+      type: tipo,
+      airway: escolha.opt.name,
+      from: de,
+      to: para,
+      coords_latlon: trecho,
+    })
   }
 
   private async desviar(
     coords: LatLon[],
     namedPoints: ManualRouteNamedPointModel[],
     body: ManualRouteRequestModel,
-  ): Promise<{ coords: LatLon[]; nomeados: ManualRouteNamedPointModel[]; info: ManualRouteDetourModel } | null> {
-    const de = new Set(Array.isArray(body.desviar_de) ? body.desviar_de : ['NOTAM', 'MANUAL'])
+  ): Promise<{
+    coords: LatLon[]
+    nomeados: ManualRouteNamedPointModel[]
+    info: ManualRouteDetourModel
+  } | null> {
+    const de = new Set(
+      Array.isArray(body.desviar_de) ? body.desviar_de : ['NOTAM', 'MANUAL'],
+    )
     const zonas: { id: string; polygon: LatLon[] }[] = []
     if (de.has('NOTAM')) {
       const { zones: notams } = await this.notamZones.current()
-      const escolhidos = Array.isArray(body.avoid_notam_ids) ? new Set(body.avoid_notam_ids) : null
-      zonas.push(...(escolhidos ? notams.filter((z) => escolhidos.has(z.id)) : notams))
+      const escolhidos = Array.isArray(body.avoid_notam_ids)
+        ? new Set(body.avoid_notam_ids)
+        : null
+      zonas.push(
+        ...(escolhidos ? notams.filter((z) => escolhidos.has(z.id)) : notams),
+      )
     }
     if (de.has('MANUAL')) {
-      zonas.push(...(await this.areasManuais.zonas()), ...(await this.areasOperacionais.zonas()))
+      zonas.push(
+        ...(await this.areasManuais.zonas()),
+        ...(await this.areasOperacionais.zonas()),
+      )
     }
     if (!zonas.length) return null
 
     const graph = this.grafoDesvio(body.source)
-    const nomePorIndice = new Map(namedPoints.map((p) => [p.markIndex - 1, p.ident]))
-    const pontos = coords.map(([lat, lon], k) => ({ lat, lon, ident: nomePorIndice.get(k) }))
-    const av = new Avoidance(graph, zonas.map((z) => new AvoidZone(z.id, z.polygon)))
+    const nomePorIndice = new Map(
+      namedPoints.map((p) => [p.markIndex - 1, p.ident]),
+    )
+    const pontos = coords.map(([lat, lon], k) => ({
+      lat,
+      lon,
+      ident: nomePorIndice.get(k),
+    }))
+    const av = new Avoidance(
+      graph,
+      zonas.map((z) => new AvoidZone(z.id, z.polygon)),
+    )
     const r = desviarRota(graph, pontos, av, directFromEnv())
     if (!r.trechos.length && !r.avisos.length) return null
 
@@ -294,7 +526,10 @@ export class ManualRouteService {
         trechos: r.trechos,
         avisos: r.avisos,
         coords_originais: this.dedupeCoords(coords),
-        distancia_original_nm: this.round(this.totalDistanceNm(this.dedupeCoords(coords)), 2),
+        distancia_original_nm: this.round(
+          this.totalDistanceNm(this.dedupeCoords(coords)),
+          2,
+        ),
       },
     }
   }
@@ -316,7 +551,8 @@ export class ManualRouteService {
     ])
 
     return {
-      resolvePoint: (ident) => this.resolvePoint(ident, airports, waypoints, navaids),
+      resolvePoint: (ident) =>
+        this.resolvePoint(ident, airports, waypoints, navaids),
       airwaySegment: (airway, from, to) =>
         this.resolveAirwaySegment(
           airway,
@@ -347,10 +583,15 @@ export class ManualRouteService {
           throw new BadRequestException(`Aerovia não encontrada: ${airway}`)
         }
 
-        const nodes = graph.airwaySegment(airway, from.ident, to.ident, [from.latitude, from.longitude])
+        const nodes = graph.airwaySegment(airway, from.ident, to.ident, [
+          from.latitude,
+          from.longitude,
+        ])
 
         if (!nodes) {
-          throw new BadRequestException(`Não foi possível recortar a aerovia ${airway}`)
+          throw new BadRequestException(
+            `Não foi possível recortar a aerovia ${airway}`,
+          )
         }
 
         return nodes.map((node): LatLon => graph.coord(node))
@@ -365,7 +606,8 @@ export class ManualRouteService {
     velocidadeMediaKt?: number,
   ): ManualRouteEstimateModel[] | undefined {
     const hasHorario = !!String(horarioDecolagem ?? '').trim()
-    const hasVelocidade = velocidadeMediaKt !== undefined && velocidadeMediaKt !== null
+    const hasVelocidade =
+      velocidadeMediaKt !== undefined && velocidadeMediaKt !== null
 
     if (!hasHorario && !hasVelocidade) {
       return undefined
@@ -380,16 +622,28 @@ export class ManualRouteService {
     const takeoffMinutes = this.parseZuluTime(horarioDecolagem)
 
     if (takeoffMinutes === null) {
-      throw new BadRequestException('Horário de decolagem inválido. Use o formato HHMM em Zulu.')
+      throw new BadRequestException(
+        'Horário de decolagem inválido. Use o formato HHMM em Zulu.',
+      )
     }
 
-    if (!Number.isFinite(velocidadeMediaKt) || (velocidadeMediaKt as number) <= 0) {
-      throw new BadRequestException('Velocidade média inválida. Informe um valor em nós maior que zero.')
+    if (
+      !Number.isFinite(velocidadeMediaKt) ||
+      (velocidadeMediaKt as number) <= 0
+    ) {
+      throw new BadRequestException(
+        'Velocidade média inválida. Informe um valor em nós maior que zero.',
+      )
     }
 
     return namedPoints.map((point) => {
-      const distanceNm = this.round(this.totalDistanceNm(coords.slice(0, point.markIndex)), 2)
-      const elapsedMin = Math.round((distanceNm / (velocidadeMediaKt as number)) * 60)
+      const distanceNm = this.round(
+        this.totalDistanceNm(coords.slice(0, point.markIndex)),
+        2,
+      )
+      const elapsedMin = Math.round(
+        (distanceNm / (velocidadeMediaKt as number)) * 60,
+      )
       const totalMin = takeoffMinutes + elapsedMin
       const [latitude, longitude] = coords[point.markIndex - 1]
 
@@ -430,7 +684,11 @@ export class ManualRouteService {
     return `${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}`
   }
 
-  private addNamedPoint(list: ManualRouteNamedPointModel[], ident: string, markIndex: number) {
+  private addNamedPoint(
+    list: ManualRouteNamedPointModel[],
+    ident: string,
+    markIndex: number,
+  ) {
     const normalized = this.normalizeIdent(ident)
 
     if (!normalized) return
@@ -542,7 +800,10 @@ export class ManualRouteService {
 
       if (fromIndex < 0 || toIndex < 0) continue
 
-      const fromDistance = this.distanceMeters(aerovia.coords_latlon[fromIndex], from)
+      const fromDistance = this.distanceMeters(
+        aerovia.coords_latlon[fromIndex],
+        from,
+      )
       const toDistance = this.distanceMeters(aerovia.coords_latlon[toIndex], to)
       const score = fromDistance + toDistance
 
@@ -555,7 +816,9 @@ export class ManualRouteService {
     }
 
     if (bestSegment.length < 2) {
-      throw new BadRequestException(`Não foi possível recortar a aerovia ${airwayName}`)
+      throw new BadRequestException(
+        `Não foi possível recortar a aerovia ${airwayName}`,
+      )
     }
 
     return this.dedupeCoords([from, ...bestSegment, to])
@@ -602,7 +865,9 @@ export class ManualRouteService {
     return null
   }
 
-  private parseAeroviasGeoJson(payload: GeoJsonFeatureCollectionModel): ManualRouteAirwayModel[] {
+  private parseAeroviasGeoJson(
+    payload: GeoJsonFeatureCollectionModel,
+  ): ManualRouteAirwayModel[] {
     const features = Array.isArray(payload?.features) ? payload.features : []
     const result: ManualRouteAirwayModel[] = []
 
@@ -688,7 +953,9 @@ export class ManualRouteService {
     return [lat, lon]
   }
 
-  private parseWaypointsXml(xml: string): Map<string, ManualRouteWaypointModel> {
+  private parseWaypointsXml(
+    xml: string,
+  ): Map<string, ManualRouteWaypointModel> {
     const parsed = this.parser.parse(xml)
     const result = new Map<string, ManualRouteWaypointModel>()
 
@@ -741,7 +1008,10 @@ export class ManualRouteService {
     return result
   }
 
-  private parseNavaidsXml(xml: string, type: 'VOR' | 'NDB'): NavaidRoutePointModel[] {
+  private parseNavaidsXml(
+    xml: string,
+    type: 'VOR' | 'NDB',
+  ): NavaidRoutePointModel[] {
     const parsed = this.parser.parse(xml)
     const result = new Map<string, NavaidRoutePointModel>()
 
@@ -819,7 +1089,9 @@ export class ManualRouteService {
       const localCode = this.normalizeIdent(cols[idxLocalCode])
       const icao = gpsCode || ident || localCode
 
-      const type = String(cols[idxType] ?? '').trim().toLowerCase()
+      const type = String(cols[idxType] ?? '')
+        .trim()
+        .toLowerCase()
       const latitude = this.parseNumber(cols[idxLatitude])
       const longitude = this.parseNumber(cols[idxLongitude])
 
@@ -868,7 +1140,10 @@ export class ManualRouteService {
     return result
   }
 
-  private walk(value: unknown, callback: (node: Record<string, unknown>) => void) {
+  private walk(
+    value: unknown,
+    callback: (node: Record<string, unknown>) => void,
+  ) {
     if (!value || typeof value !== 'object') return
 
     if (Array.isArray(value)) {
@@ -888,7 +1163,11 @@ export class ManualRouteService {
 
   private pick(node: Record<string, unknown>, keys: string[]): unknown {
     for (const key of keys) {
-      if (node[key] !== undefined && node[key] !== null && String(node[key]).trim()) {
+      if (
+        node[key] !== undefined &&
+        node[key] !== null &&
+        String(node[key]).trim()
+      ) {
         return node[key]
       }
     }
@@ -906,7 +1185,9 @@ export class ManualRouteService {
   }
 
   private normalizeIdent(value?: string | null): string {
-    return String(value ?? '').trim().toUpperCase()
+    return String(value ?? '')
+      .trim()
+      .toUpperCase()
   }
 
   private isSkipToken(token?: string): boolean {
@@ -935,7 +1216,11 @@ export class ManualRouteService {
     return bestIndex
   }
 
-  private sliceLine(coords: LatLon[], fromIndex: number, toIndex: number): LatLon[] {
+  private sliceLine(
+    coords: LatLon[],
+    fromIndex: number,
+    toIndex: number,
+  ): LatLon[] {
     if (fromIndex === toIndex) {
       return [coords[fromIndex]]
     }
@@ -1011,10 +1296,7 @@ export class ManualRouteService {
 
     const x =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1) *
-        Math.cos(lat2) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2)
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
 
     const c = 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))
     return R * c
@@ -1040,7 +1322,9 @@ export class ManualRouteService {
       return Number.isFinite(value) ? value : Number.NaN
     }
 
-    const text = String(value ?? '').trim().replace(',', '.')
+    const text = String(value ?? '')
+      .trim()
+      .replace(',', '.')
     const parsed = Number(text)
 
     return Number.isFinite(parsed) ? parsed : Number.NaN

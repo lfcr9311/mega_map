@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { ManualRoute } from "../hooks/useManualRoute"
-import { plannerApi } from "../services/plannerApi"
+import { plannerApi, type Procedure } from "../services/plannerApi"
 import type { AreaNotamCsv } from "../types"
 import { DESVIAR_DE, notamsParaDesvio, OPCOES_DESVIO, type DesvioAreas } from "../utils/plannerNotams"
 import { RouteFirsPanel } from "./RouteFirsPanel"
@@ -44,6 +44,94 @@ async function notamsDoVoo(p: {
   }
 }
 
+const AUTO = "auto"
+
+function useProcedimentos(source: string | null, icao: string, tipo: "SID" | "STAR", pista: string) {
+  const [pistas, setPistas] = useState<string[]>([])
+  const [procs, setProcs] = useState<Procedure[]>([])
+  const valido = /^[A-Z]{4}$/.test(icao)
+
+  useEffect(() => {
+    setPistas([])
+    if (!valido) return
+    let vivo = true
+    plannerApi.airport(source, icao).then(
+      (a) => vivo && setPistas([...new Set(a.runways.map((r) => r.ident))]),
+      () => undefined
+    )
+    return () => {
+      vivo = false
+    }
+  }, [source, icao, valido])
+
+  useEffect(() => {
+    setProcs([])
+    if (!valido) return
+    let vivo = true
+    plannerApi.procedures(source, icao, tipo, pista || null).then(
+      (lista) => vivo && setProcs(lista),
+      () => undefined
+    )
+    return () => {
+      vivo = false
+    }
+  }, [source, icao, tipo, pista, valido])
+
+  return { pistas, procs }
+}
+
+function SeletorProcedimento(props: {
+  tipo: "SID" | "STAR"
+  pistas: string[]
+  procs: Procedure[]
+  pista: string
+  setPista: (v: string) => void
+  valor: string
+  setValor: (v: string) => void
+}) {
+  const { tipo, pistas, procs } = props
+  const lado = tipo === "SID" ? "saida" : "chegada"
+  if (!pistas.length && !procs.length) return null
+  return (
+    <div className="field-row">
+      <div>
+        <label className="label" htmlFor={`manual-pista-${lado}`}>Pista de {tipo === "SID" ? "saída" : "chegada"}</label>
+        <select
+          id={`manual-pista-${lado}`}
+          className="select"
+          value={props.pista}
+          onChange={(e) => props.setPista(e.target.value)}
+        >
+          <option value="">Qualquer</option>
+          {pistas.map((p) => (
+            <option key={p} value={p}>RWY {p}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor={`manual-${tipo.toLowerCase()}`}>{tipo}</label>
+        <select
+          id={`manual-${tipo.toLowerCase()}`}
+          className="select"
+          value={props.valor}
+          onChange={(e) => props.setValor(e.target.value)}
+          disabled={!procs.length}
+        >
+          <option value="">Sem {tipo}</option>
+          <option value={AUTO}>Automática ({tipo === "SID" ? "termina no 1º fixo" : "começa no último fixo"})</option>
+          {procs.map((p) => (
+            <option key={p.key} value={p.key}>{p.label}</option>
+          ))}
+        </select>
+      </div>
+    </div>
+  )
+}
+
+function linhaProcedimento(tipo: string, p: { nome: string; transicao: string; pista: string | null; pontos: string[] }) {
+  return `${tipo} ${p.nome}${p.pista ? ` (RWY ${p.pista})` : ""}: ${p.pontos.join(" ")}`
+}
+
 export function ManualRouteSection({ manualRoute, source, notams }: Props) {
   const [origem, setOrigem] = useState("")
   const [destino, setDestino] = useState("")
@@ -54,6 +142,30 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
   const [desvio, setDesvio] = useState<DesvioAreas>("AMBAS")
   const [resumoDesvio, setResumoDesvio] = useState("")
   const [enviado, setEnviado] = useState<{ horario?: string; velocidade?: number }>({})
+  const [pistaSaida, setPistaSaida] = useState("")
+  const [pistaChegada, setPistaChegada] = useState("")
+  const [sid, setSid] = useState("")
+  const [star, setStar] = useState("")
+  const saida = useProcedimentos(source, origem.trim(), "SID", pistaSaida)
+  const chegada = useProcedimentos(source, destino.trim(), "STAR", pistaChegada)
+
+  useEffect(() => {
+    setPistaSaida("")
+    setSid("")
+  }, [origem, source])
+
+  useEffect(() => {
+    setPistaChegada("")
+    setStar("")
+  }, [destino, source])
+
+  useEffect(() => {
+    if (sid && sid !== AUTO && saida.procs.length && !saida.procs.some((p) => p.key === sid)) setSid("")
+  }, [saida.procs, sid])
+
+  useEffect(() => {
+    if (star && star !== AUTO && chegada.procs.length && !chegada.procs.some((p) => p.key === star)) setStar("")
+  }, [chegada.procs, star])
 
   const resultado = manualRoute.rota
   const incompleto = !origem.trim() || !destino.trim()
@@ -82,7 +194,11 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
             velocidade_media_kt: velocidadeMedia ? Number(velocidadeMedia) : undefined,
             desviar: desviarDe.length > 0,
             desviar_de: desviarDe,
-            avoid_notam_ids: filtro.ids
+            avoid_notam_ids: filtro.ids,
+            pista_saida: pistaSaida || null,
+            pista_chegada: pistaChegada || null,
+            sid: sid || null,
+            star: star || null
           })
         }}
       >
@@ -114,6 +230,25 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
             />
           </div>
         </div>
+
+        <SeletorProcedimento
+          tipo="SID"
+          pistas={saida.pistas}
+          procs={saida.procs}
+          pista={pistaSaida}
+          setPista={setPistaSaida}
+          valor={sid}
+          setValor={setSid}
+        />
+        <SeletorProcedimento
+          tipo="STAR"
+          pistas={chegada.pistas}
+          procs={chegada.procs}
+          pista={pistaChegada}
+          setPista={setPistaChegada}
+          valor={star}
+          setValor={setStar}
+        />
 
         <label className="label" htmlFor="manual-rota">Rota</label>
         <textarea
@@ -194,8 +329,18 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
           <div><dt>Distância</dt><dd>{resultado.distancia_total_nm} NM</dd></div>
           <div><dt>Pontos</dt><dd>{resultado.coords_latlon.length}</dd></div>
           <div className="facts-wide"><dt>Resolvido</dt><dd className="mono">{resultado.pontos_resolvidos.join(" → ")}</dd></div>
+          {resultado.procedimentos?.sid ? (
+            <div className="facts-wide"><dt>SID</dt><dd className="mono">{linhaProcedimento("", resultado.procedimentos.sid).trim()}</dd></div>
+          ) : null}
+          {resultado.procedimentos?.star ? (
+            <div className="facts-wide"><dt>STAR</dt><dd className="mono">{linhaProcedimento("", resultado.procedimentos.star).trim()}</dd></div>
+          ) : null}
         </dl>
       ) : null}
+
+      {resultado?.procedimentos?.avisos.map((aviso, i) => (
+        <div key={`proc-${i}`} className="alert alert-warning">{aviso}</div>
+      ))}
 
       {resultado && resumoDesvio ? <p className="hint">{resumoDesvio}</p> : null}
 

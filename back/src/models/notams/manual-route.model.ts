@@ -10,6 +10,10 @@ export type ManualRouteRequestModel = {
   desviar?: boolean
   desviar_de?: ('NOTAM' | 'MANUAL')[]
   avoid_notam_ids?: string[]
+  pista_saida?: string | null
+  pista_chegada?: string | null
+  sid?: string | null
+  star?: string | null
 }
 
 export type ManualRoutePointModel = {
@@ -20,7 +24,7 @@ export type ManualRoutePointModel = {
 }
 
 export type ManualRouteSegmentModel = {
-  type: 'DCT' | 'AIRWAY'
+  type: 'DCT' | 'AIRWAY' | 'SID' | 'STAR'
   from: string
   to: string
   airway?: string
@@ -37,6 +41,20 @@ export type ManualRouteResponseModel = {
   distancia_total_nm: number
   estimativas?: ManualRouteEstimateModel[]
   desvio?: ManualRouteDetourModel
+  procedimentos?: ManualRouteProceduresModel
+}
+
+export type ManualRouteProcedureModel = {
+  nome: string
+  transicao: string
+  pista: string | null
+  pontos: string[]
+}
+
+export type ManualRouteProceduresModel = {
+  sid: ManualRouteProcedureModel | null
+  star: ManualRouteProcedureModel | null
+  avisos: string[]
 }
 
 export type ManualRouteDetourModel = {

@@ -709,7 +709,7 @@ export async function getWaypoints(): Promise<Waypoint[]> {
 }
 
 export type ManualRouteSegment = {
-  type: "DCT" | "AIRWAY"
+  type: "DCT" | "AIRWAY" | "SID" | "STAR"
   from: string
   to: string
   airway?: string
@@ -736,6 +736,15 @@ export type ManualRouteResponse = {
   distancia_total_nm: number
   estimativas?: ManualRouteEstimate[]
   desvio?: ManualRouteDetour
+  procedimentos?: ManualRouteProcedures
+}
+
+export type ManualRouteProcedure = { nome: string; transicao: string; pista: string | null; pontos: string[] }
+
+export type ManualRouteProcedures = {
+  sid: ManualRouteProcedure | null
+  star: ManualRouteProcedure | null
+  avisos: string[]
 }
 
 export type ManualRouteDetour = {
@@ -755,6 +764,10 @@ export async function postManualRoute(payload: {
   desviar?: boolean
   desviar_de?: ("NOTAM" | "MANUAL")[]
   avoid_notam_ids?: string[]
+  pista_saida?: string | null
+  pista_chegada?: string | null
+  sid?: string | null
+  star?: string | null
 }): Promise<ManualRouteResponse> {
   return request<ManualRouteResponse>("/api/notams/manual-route", {
     method: "POST",

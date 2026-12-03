@@ -10,6 +10,10 @@ export type ManualRouteInput = {
   desviar?: boolean
   desviar_de?: ("NOTAM" | "MANUAL")[]
   avoid_notam_ids?: string[]
+  pista_saida?: string | null
+  pista_chegada?: string | null
+  sid?: string | null
+  star?: string | null
 }
 
 export function useManualRoute(navSource: string | null) {
