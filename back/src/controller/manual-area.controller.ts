@@ -6,9 +6,13 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
 } from '@nestjs/common'
-import { ManualAreasCreateDto } from '../dto/manual-area.dto'
+import {
+  ManualAreaAtivaDto,
+  ManualAreasCreateDto,
+} from '../dto/manual-area.dto'
 import { ManualAreaService } from '../service/manual-area.service'
 
 @Controller('manual-areas')
@@ -23,6 +27,14 @@ export class ManualAreaController {
   @Post()
   create(@Body() body: ManualAreasCreateDto) {
     return this.service.create(body.areas)
+  }
+
+  @Patch(':id')
+  setAtiva(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ManualAreaAtivaDto,
+  ) {
+    return this.service.setAtiva(id, body.ativa)
   }
 
   @Delete(':id')

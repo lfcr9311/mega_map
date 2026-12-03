@@ -88,6 +88,13 @@ export async function criarAreasManuais(
   return request<AreaTemporaria[]>("/api/manual-areas", { method: "POST", body: JSON.stringify({ areas }) })
 }
 
+export async function ativarAreaManual(id: string, ativa: boolean): Promise<AreaTemporaria> {
+  return request<AreaTemporaria>(`/api/manual-areas/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ ativa })
+  })
+}
+
 export async function apagarAreaManual(id: string): Promise<void> {
   await request<void>(`/api/manual-areas/${encodeURIComponent(id)}`, { method: "DELETE" })
 }

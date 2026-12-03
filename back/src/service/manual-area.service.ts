@@ -12,6 +12,7 @@ export type ManualAreaOut = {
   nome: string
   coords_latlon: LatLon[]
   origem: string
+  ativa: boolean
   criada_em: string
 }
 
@@ -55,10 +56,12 @@ export class ManualAreaService {
   }
 
   async zonas(): Promise<{ id: string; polygon: LatLon[] }[]> {
-    return (await this.list()).map((a) => ({
-      id: `Área manual ${a.nome}`,
-      polygon: a.coords_latlon,
-    }))
+    return (await this.list())
+      .filter((a) => a.ativa)
+      .map((a) => ({
+        id: `Área manual ${a.nome}`,
+        polygon: a.coords_latlon,
+      }))
   }
 
   async create(
@@ -83,6 +86,16 @@ export class ManualAreaService {
       dados.map((data) => this.prisma.manualArea.create({ data })),
     )
     return criadas.map((row) => this.toOut(row))
+  }
+
+  async setAtiva(id: string, ativa: boolean): Promise<ManualAreaOut> {
+    try {
+      return this.toOut(
+        await this.prisma.manualArea.update({ where: { id }, data: { ativa } }),
+      )
+    } catch {
+      throw new NotFoundException('Área não encontrada')
+    }
   }
 
   async remove(id: string): Promise<void> {
@@ -111,6 +124,7 @@ export class ManualAreaService {
     nome: string
     coords: unknown
     origem: string
+    ativa: boolean
     createdAt: Date
   }): ManualAreaOut {
     return {
@@ -118,6 +132,7 @@ export class ManualAreaService {
       nome: row.nome,
       coords_latlon: row.coords as LatLon[],
       origem: row.origem,
+      ativa: row.ativa,
       criada_em: row.createdAt.toISOString(),
     }
   }

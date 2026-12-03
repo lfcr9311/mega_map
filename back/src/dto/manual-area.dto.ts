@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -25,4 +26,8 @@ export class ManualAreasCreateDto {
   @ValidateNested({ each: true })
   @Type(() => ManualAreaInDto)
   areas!: ManualAreaInDto[]
+}
+
+export class ManualAreaAtivaDto {
+  @IsBoolean() ativa!: boolean
 }

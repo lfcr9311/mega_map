@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import {
   apagarAreaManual,
   apagarTodasAreasManuais,
+  ativarAreaManual,
   criarAreasManuais,
   importKmlAreas,
   listarAreasManuais,
@@ -87,6 +88,18 @@ export function useManualTemporaryAreas(areaSelecionada: AreaMapaSelecionada, li
     }
   }, [areaSelecionada, limparAreaSelecionada])
 
+  const alternarAtiva = useCallback(async (area: AreaTemporaria) => {
+    if (!area.id) return
+    const ativa = area.ativa === false
+    setAreasTemporarias((atual) => atual.map((item) => (item.id === area.id ? { ...item, ativa } : item)))
+    try {
+      await ativarAreaManual(area.id, ativa)
+    } catch (err) {
+      setAreasTemporarias((atual) => atual.map((item) => (item.id === area.id ? { ...item, ativa: !ativa } : item)))
+      setError(err instanceof Error ? err.message : "Erro ao alterar a área")
+    }
+  }, [])
+
   const limparAreasTemporarias = useCallback(async () => {
     try {
       await apagarTodasAreasManuais()
@@ -108,6 +121,7 @@ export function useManualTemporaryAreas(areaSelecionada: AreaMapaSelecionada, li
     adicionarAreaTemporaria,
     importarKml,
     removerArea,
+    alternarAtiva,
     limparAreasTemporarias
   }
 }

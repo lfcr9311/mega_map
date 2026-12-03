@@ -170,6 +170,7 @@ export function ManualAreasLayer(props: CommonProps & { areas: AreaTemporaria[] 
         const selecionada = props.selecionada?.tipo === "MANUAL" && props.selecionada.chave === chave
         const destacada = selecionada || cruzaRotaManual
         const cor = destacada ? COR_AREA_MANUAL_SELECIONADA : COR_AREA_MANUAL
+        const inativa = area.ativa === false
 
         return (
           <Polygon
@@ -178,20 +179,23 @@ export function ManualAreasLayer(props: CommonProps & { areas: AreaTemporaria[] 
             pathOptions={{
               color: cor,
               weight: destacada ? 3 : 1.5,
-              opacity: 1,
+              opacity: inativa && !destacada ? 0.5 : 1,
+              dashArray: inativa ? "6 6" : undefined,
               fillColor: cor,
-              fillOpacity: destacada ? 0.28 : 0.2
+              fillOpacity: inativa ? 0.04 : destacada ? 0.28 : 0.2
             }}
             eventHandlers={aoClicar(props.onSelecionar, { tipo: "MANUAL", chave, nome: area.nome })}
           >
             <Popup>
               <div>
                 <div><strong>Nome:</strong> {area.nome}</div>
+                {inativa && <div><strong>Desativada</strong> (não desvia nem conta impacto)</div>}
                 {cruzaRotaManual && <div><strong>Cruza a rota manual</strong></div>}
               </div>
             </Popup>
             <Tooltip sticky>
               {area.nome}
+              {inativa ? " | Desativada" : ""}
               {cruzaRotaManual ? " | Cruza a rota manual" : ""}
             </Tooltip>
           </Polygon>

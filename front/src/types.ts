@@ -75,6 +75,7 @@ export interface AreaTemporaria {
   nome: string
   coords_latlon: LatLon[]
   origem?: "MANUAL" | "KML"
+  ativa?: boolean
 }
 
 export interface AeroviaLinha {

@@ -66,6 +66,7 @@ model ManualArea {
   nome      String
   coords    Json
   origem    String   @default("MANUAL")
+  ativa     Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([createdAt])

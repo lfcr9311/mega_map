@@ -1,0 +1,1 @@
+ALTER TABLE "manual_area" ADD COLUMN "ativa" BOOLEAN NOT NULL DEFAULT true;

@@ -112,6 +112,7 @@ export function areasCruzadasPelaLinha(linha: LatLon[], areas: AreasDoMapa): Are
   }
 
   for (const area of areas.manuais) {
+    if (area.ativa === false) continue
     if (lineIntersectsPolygon(linha, area.coords_latlon)) {
       result.push({
         tipo: "MANUAL",

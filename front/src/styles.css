@@ -1964,3 +1964,14 @@ select {
 .detour-list li + li {
   margin-top: 4px;
 }
+
+.area-toggle {
+  flex: none;
+  margin: 0 4px 0 2px;
+  cursor: pointer;
+}
+
+.area-row-off .area-row-main span:first-child {
+  text-decoration: line-through;
+  opacity: 0.6;
+}

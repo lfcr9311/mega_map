@@ -86,7 +86,7 @@ export function AreasTab({ manualAreas, areaSelecionada, onSelecionarArea, onAbr
         {manualAreas.error ? <div className="alert alert-error">{manualAreas.error}</div> : null}
       </SectionCard>
 
-      <SectionCard title={`Áreas manuais (${areas.length})`}>
+      <SectionCard title={`Áreas manuais (${areas.filter((area) => area.ativa !== false).length}/${areas.length} ativas)`}>
         {areas.length === 0 ? (
           <div className="empty">Nenhuma área manual ainda.</div>
         ) : (
@@ -95,9 +95,19 @@ export function AreasTab({ manualAreas, areaSelecionada, onSelecionarArea, onAbr
               {areas.map((area) => {
                 const chave = areaManualKey(area)
                 const ativa = areaSelecionada?.tipo === "MANUAL" && areaSelecionada.chave === chave
+                const ligada = area.ativa !== false
 
                 return (
-                  <li key={chave} className={`area-row ${ativa ? "active" : ""}`}>
+                  <li key={chave} className={`area-row ${ativa ? "active" : ""} ${ligada ? "" : "area-row-off"}`}>
+                    <input
+                      type="checkbox"
+                      className="area-toggle"
+                      checked={ligada}
+                      disabled={!area.id}
+                      aria-label={`${ligada ? "Desativar" : "Ativar"} ${area.nome}`}
+                      title={ligada ? "Ativa: as rotas desviam e conta impacto" : "Desativada: ignorada nas rotas e no impacto"}
+                      onChange={() => void manualAreas.alternarAtiva(area)}
+                    />
                     <button
                       type="button"
                       className="area-row-main"

@@ -534,7 +534,7 @@ export default function App() {
 
         {relatorioAberto && (
           <AreaRouteReportPanel
-            areas={manualAreas.areasTemporarias}
+            areas={manualAreas.areasTemporarias.filter((area) => area.ativa !== false)}
             rotas={rotasAnalisadas}
             onClose={() => setRelatorioAberto(false)}
             onSelecionarRota={(rota) => {
