@@ -30,6 +30,7 @@ export class RouteDto {
   @IsOptional() @IsString() sid?: string | null
   @IsOptional() @IsString() star?: string | null
   @IsOptional() @IsBoolean() avoid_notams?: boolean
+  @IsOptional() @IsArray() @IsIn(['NOTAM', 'MANUAL'], { each: true }) avoid_kinds?: ('NOTAM' | 'MANUAL')[]
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_AVOID_FIRS) @IsString({ each: true }) avoid_firs?: string[]
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_AVOID_NOTAMS) @IsString({ each: true }) avoid_notam_ids?: string[]
   @IsOptional() @IsIn(['H', 'L']) level?: AirwayLevel | null

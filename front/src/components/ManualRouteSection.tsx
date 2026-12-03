@@ -2,20 +2,11 @@ import { useState } from "react"
 import type { ManualRoute } from "../hooks/useManualRoute"
 import { plannerApi } from "../services/plannerApi"
 import type { AreaNotamCsv } from "../types"
-import { notamsParaDesvio } from "../utils/plannerNotams"
+import { DESVIAR_DE, notamsParaDesvio, OPCOES_DESVIO, type DesvioAreas } from "../utils/plannerNotams"
 import { RouteFirsPanel } from "./RouteFirsPanel"
 import { SectionCard } from "./SectionCard"
 
 type Props = { manualRoute: ManualRoute; source: string | null; notams: AreaNotamCsv[] }
-
-type Desvio = "AMBAS" | "MANUAL" | "NOTAM" | "NENHUM"
-
-const DESVIAR_DE: Record<Desvio, ("NOTAM" | "MANUAL")[]> = {
-  AMBAS: ["NOTAM", "MANUAL"],
-  MANUAL: ["MANUAL"],
-  NOTAM: ["NOTAM"],
-  NENHUM: []
-}
 
 async function notamsDoVoo(p: {
   source: string | null
@@ -60,7 +51,7 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
   const [horarioDecolagem, setHorarioDecolagem] = useState("")
   const [velocidadeMedia, setVelocidadeMedia] = useState("")
   const [nivel, setNivel] = useState("")
-  const [desvio, setDesvio] = useState<Desvio>("AMBAS")
+  const [desvio, setDesvio] = useState<DesvioAreas>("AMBAS")
   const [resumoDesvio, setResumoDesvio] = useState("")
   const [enviado, setEnviado] = useState<{ horario?: string; velocidade?: number }>({})
 
@@ -177,12 +168,11 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
               id="manual-desvio"
               className="select"
               value={desvio}
-              onChange={(e) => setDesvio(e.target.value as Desvio)}
+              onChange={(e) => setDesvio(e.target.value as DesvioAreas)}
             >
-              <option value="AMBAS">Áreas manuais e NOTAM</option>
-              <option value="MANUAL">Só áreas manuais</option>
-              <option value="NOTAM">Só NOTAM</option>
-              <option value="NENHUM">Não desviar</option>
+              {OPCOES_DESVIO.map((o) => (
+                <option key={o.valor} value={o.valor}>{o.rotulo}</option>
+              ))}
             </select>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { SectionCard } from "./SectionCard"
 import { legKey, type Planner, type RunwaySide } from "../hooks/usePlanner"
 import { plannerApi, type Airport, type AirwayLevel, type Altitude, type Runway } from "../services/plannerApi"
 import type { AreaNotamCsv, LatLon } from "../types"
-import { notamsParaDesvio } from "../utils/plannerNotams"
+import { DESVIAR_DE, notamsParaDesvio, OPCOES_DESVIO, type DesvioAreas } from "../utils/plannerNotams"
 import { kmParaNm } from "../utils/format"
 
 function fmtAlt(a?: Altitude | null) {
@@ -154,6 +154,7 @@ export function PlannerSection({ planner, source, level, setLevel, notams }: Pro
   const [nivel, setNivel] = useState("")
   const [velocidade, setVelocidade] = useState("")
   const [resumoDesvio, setResumoDesvio] = useState("")
+  const [desvio, setDesvio] = useState<DesvioAreas>("AMBAS")
   const { route } = planner
   const coordsRota = useMemo(
     () => (route?.points.length ? route.points.map((p): LatLon => [p.lat, p.lon]) : null),
@@ -165,8 +166,11 @@ export function PlannerSection({ planner, source, level, setLevel, notams }: Pro
     const decolagem = hora ? Date.parse(`${dataDecolagem}T${hora.slice(0, 2)}:${hora.slice(2)}:00Z`) : null
     const nivelFt = nivel ? Number(nivel) * 100 : null
 
+    const avoidKinds = DESVIAR_DE[desvio]
     let avoidNotamIds: string[] | null = null
-    if (decolagem !== null || nivelFt !== null) {
+    if (!avoidKinds.includes("NOTAM")) {
+      setResumoDesvio(avoidKinds.length ? "Não desvia de NOTAM: só das áreas manuais e operacionais." : "Rota calculada sem desvio de áreas.")
+    } else if (decolagem !== null || nivelFt !== null) {
       const coords = await Promise.all(
         [origin, destination].map((icao) =>
           plannerApi.airport(source, icao.trim().toUpperCase()).then(
@@ -189,7 +193,7 @@ export function PlannerSection({ planner, source, level, setLevel, notams }: Pro
       setResumoDesvio(notams.length ? `Desvio considera todos os ${notams.length} NOTAMs (informe decolagem ou nível para filtrar).` : "")
     }
 
-    await planner.calculate(origin, destination, level, parseFirs(avoidFirs), avoidNotamIds)
+    await planner.calculate(origin, destination, level, parseFirs(avoidFirs), avoidNotamIds, avoidKinds)
   }
 
   function changeLevel(value: string) {
@@ -216,6 +220,13 @@ export function PlannerSection({ planner, source, level, setLevel, notams }: Pro
           <option value="">Todas</option>
           <option value="H">Só alta (U…)</option>
           <option value="L">Só baixa</option>
+        </select>
+
+        <label className="label" htmlFor="planner-desvio">Desviar de</label>
+        <select id="planner-desvio" className="select" value={desvio} onChange={(e) => setDesvio(e.target.value as DesvioAreas)}>
+          {OPCOES_DESVIO.map((o) => (
+            <option key={o.valor} value={o.valor}>{o.rotulo}</option>
+          ))}
         </select>
 
         <div className="field-row">

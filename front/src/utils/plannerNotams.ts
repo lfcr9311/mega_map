@@ -47,3 +47,21 @@ export function notamsParaDesvio(notams: AreaNotamCsv[], c: CriteriosDesvio): { 
 
   return { ids: [...ids], total: notams.length }
 }
+
+export type TipoArea = "NOTAM" | "MANUAL"
+
+export type DesvioAreas = "AMBAS" | "MANUAL" | "NOTAM" | "NENHUM"
+
+export const DESVIAR_DE: Record<DesvioAreas, TipoArea[]> = {
+  AMBAS: ["NOTAM", "MANUAL"],
+  MANUAL: ["MANUAL"],
+  NOTAM: ["NOTAM"],
+  NENHUM: []
+}
+
+export const OPCOES_DESVIO: { valor: DesvioAreas; rotulo: string }[] = [
+  { valor: "AMBAS", rotulo: "Áreas manuais e NOTAM" },
+  { valor: "MANUAL", rotulo: "Só áreas manuais" },
+  { valor: "NOTAM", rotulo: "Só NOTAM" },
+  { valor: "NENHUM", rotulo: "Não desviar" }
+]

@@ -53,6 +53,7 @@ export type RouteIn = {
   sid?: string | null
   star?: string | null
   avoid_notams?: boolean
+  avoid_kinds?: ("NOTAM" | "MANUAL")[]
   avoid_firs?: string[]
   avoid_notam_ids?: string[]
   level?: AirwayLevel | null

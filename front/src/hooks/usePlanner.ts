@@ -31,6 +31,7 @@ export type RouteState = {
   altitudes: Map<number, Altitude>
   avoidZones: { id: string; polygon: [number, number][] }[]
   avoidNotamIds: string[] | null
+  avoidKinds: ("NOTAM" | "MANUAL")[]
 }
 
 export type RunwaySide = "dep" | "arr"
@@ -55,10 +56,11 @@ function newRoute(
   destination: string,
   level: AirwayLevel | null,
   avoidFirs: string[],
-  avoidNotamIds: string[] | null
+  avoidNotamIds: string[] | null,
+  avoidKinds: ("NOTAM" | "MANUAL")[]
 ): RouteState {
   return {
-    origin, destination, runwayDep: null, runwayArr: null, sid: null, star: null, level, avoidFirs, avoidNotamIds,
+    origin, destination, runwayDep: null, runwayArr: null, sid: null, star: null, level, avoidFirs, avoidNotamIds, avoidKinds,
     points: [], legs: [], km: 0, directKm: 0, sidChain: [], starChain: [],
     dct: new Set(), edited: false, altitudes: new Map(), avoidZones: []
   }
@@ -118,6 +120,7 @@ export function usePlanner(source: string | null) {
         sid: r.sid,
         star: r.star,
         avoid_notams: true,
+        avoid_kinds: r.avoidKinds,
         avoid_firs: r.avoidFirs,
         avoid_notam_ids: r.avoidNotamIds ?? undefined,
         level: r.level,
@@ -161,7 +164,8 @@ export function usePlanner(source: string | null) {
     destinationRaw: string,
     level: AirwayLevel | null,
     avoidFirs: string[] = [],
-    avoidNotamIds: string[] | null = null
+    avoidNotamIds: string[] | null = null,
+    avoidKinds: ("NOTAM" | "MANUAL")[] = ["NOTAM", "MANUAL"]
   ) => {
     setError("")
     setWarnings([])
@@ -175,7 +179,7 @@ export function usePlanner(source: string | null) {
     setArrRunways([])
     setSids([])
     setStars([])
-    commit(newRoute(origin, destination, level, avoidFirs, avoidNotamIds))
+    commit(newRoute(origin, destination, level, avoidFirs, avoidNotamIds, avoidKinds))
     if (!(await requestRoute())) return
     try {
       const [dep, arr] = await Promise.all([plannerApi.airport(source, origin), plannerApi.airport(source, destination)])

@@ -127,18 +127,19 @@ export class PlannerController {
   async route(@Body() body: RouteDto): Promise<RouteOut> {
     const { source, ...request } = body
     const { id } = this.navData.resolve(source)
-    const avoid = request.avoid_notams !== false
+    const kinds = new Set(Array.isArray(request.avoid_kinds) ? request.avoid_kinds : ['NOTAM', 'MANUAL'])
+    const avoid = request.avoid_notams !== false && kinds.has('NOTAM')
     const firs = await this.avoidFirs.zones(request.avoid_firs)
     const atual = avoid ? await this.zones.current() : { zones: [], warning: null }
     const warning = atual.warning
     const escolhidos = Array.isArray(request.avoid_notam_ids) ? new Set(request.avoid_notam_ids) : null
     const zones = [
       ...(escolhidos ? atual.zones.filter((zone) => escolhidos.has(zone.id)) : atual.zones),
-      ...(await this.areasOperacionais.zonas()),
-      ...(await this.areasManuais.zonas()),
+      ...(kinds.has('MANUAL') ? await this.areasOperacionais.zonas() : []),
+      ...(kinds.has('MANUAL') ? await this.areasManuais.zonas() : []),
     ]
     try {
-      const out = await this.worker.plan(id, request, zones.map((z) => ({ id: z.id, polygon: z.polygon })), firs)
+      const out = await this.worker.plan(id, { ...request, avoid_notams: true }, zones.map((z) => ({ id: z.id, polygon: z.polygon })), firs)
       const avoid_zones = out.avoidance_applied ? zonesNearRoute(out.points, zones) : []
       return { ...out, avoid_zones, warnings: warning ? [...out.warnings, warning] : out.warnings }
     } catch (e) {
