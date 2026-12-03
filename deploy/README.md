@@ -20,15 +20,16 @@ por SSH e roda `deploy/atualizar.sh` (git pull, `docker compose up -d --build`, 
 
 - `back/.env`: chaves do AISWEB, FAA, Tomorrow.io, OpenAIP etc. O compose sobrescreve
   `DATABASE_URL`, `PORT`, `NAV_DATA_DIR`, `AIRPORTS_URL` e `WAYPOINTS_URL`.
-- `back/data/build/`: grafos de navegação (`fms`, `decea`) e caches. Sem grafo o deploy
-  para com erro. A cada novo ciclo AIRAC, copie de novo.
+- `back/data/build/`: grafos de navegação (`fms`, `decea`) e caches, inclusive as imagens
+  do Tomorrow.io (com `TOMORROW_ATUALIZAR=false` o servidor não gasta cota buscando de
+  novo). Sem grafo o deploy para com erro. A cada novo ciclo AIRAC, copie de novo.
 
 ```bash
 K=~/Downloads/SSH.pem
 H=ubuntu@ec2-3-137-219-87.us-east-2.compute.amazonaws.com
 cd ~/Documents/Azul/mega_map
 scp -i $K -o IdentitiesOnly=yes back/.env $H:mega_map/back/.env
-rsync -av -e "ssh -i $K -o IdentitiesOnly=yes" --exclude tomorrow/ back/data/build/ $H:mega_map/back/data/build/
+rsync -av -e "ssh -i $K -o IdentitiesOnly=yes" back/data/build/ $H:mega_map/back/data/build/
 ```
 
 `-o IdentitiesOnly=yes` garante que o ssh use só a chave indicada. Sem isso ele pode usar
