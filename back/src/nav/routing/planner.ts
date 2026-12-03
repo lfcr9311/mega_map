@@ -1,3 +1,4 @@
+import type { LatLon } from '../geo'
 import { AirwayLevel, isVirtual, NavGraph, PathPoint, samePoint } from '../graph/nav-graph'
 import { costsFrom, DirectOptions, EdgeFilter, shortestPath } from './astar'
 import { Avoidance, ForbiddenAreas, VirtualNamer } from './avoidance'
@@ -23,6 +24,7 @@ export interface RouteRequest {
   star?: string | null
   edited?: EditedCore | null
   level?: AirwayLevel | null
+  via?: LatLon[]
 }
 
 export interface PlannedRoute {
@@ -36,6 +38,7 @@ export interface PlannedRoute {
   directKm: number
   avoidanceApplied: boolean
   warnings: string[]
+  via: number[]
 }
 
 const dedupe = (path: PathPoint[]) => path.filter((p, k) => k === 0 || !samePoint(p, path[k - 1]))
@@ -71,13 +74,14 @@ export class RoutePlanner {
 
   plan(req: RouteRequest, avoidance?: Avoidance | null, forbidden?: ForbiddenAreas | null): PlannedRoute {
     const g = this.graph
+    const warnings: string[] = []
     const src = this.airport(req.origin)
     const dst = this.airport(req.destination)
     if (src === dst) throw new PlanningError('Origem e destino são o mesmo aeródromo.')
     const av = avoidance?.active ? avoidance : null
-    const ignorar = av ? av.zonesAt([g.coord(src), g.coord(dst)]) : undefined
+    const via = this.resolveVia(req.via ?? [], src, dst, warnings)
+    const ignorar = av ? av.zonesAt([g.coord(src), g.coord(dst), ...via.map((v) => g.coord(v))]) : undefined
     const blocked = av && ignorar ? av.blockedExcept(ignorar) : new Set<number>()
-    const warnings: string[] = []
     const level = req.level
     const fb = forbidden?.active ? forbidden : null
     const allowed = fb?.edgeAllowed
@@ -93,6 +97,21 @@ export class RoutePlanner {
     const hard = av && ignorar ? both(allowed, av.hardFilter(ignorar)) : allowed
     const search = (a: number, b: number) =>
       (av ? shortestPath(g, a, b, blocked, level, hard, dct) : null) ?? shortestPath(g, a, b, blocked, level, allowed, dct)
+    const chain = (a: number, b: number, free: boolean): { path: PathPoint[] } | null => {
+      const stops = [a, ...via.filter((v) => v !== a && v !== b), b]
+      const path: PathPoint[] = [a]
+      for (let k = 0; k + 1 < stops.length; k++) {
+        const r = free
+          ? shortestPath(g, stops[k], stops[k + 1], undefined, level, allowed, dct)
+          : search(stops[k], stops[k + 1])
+        if (!r) {
+          if (!free) warnings.push(`Sem rota até o ponto de passagem ${g.idents[stops[k + 1]]}.`)
+          return null
+        }
+        path.push(...r.path.slice(1))
+      }
+      return { path: dedupe(path) }
+    }
 
     const base = search(src, dst)
     if (!base) {
@@ -117,14 +136,14 @@ export class RoutePlanner {
     }
     let applied = false
     if (!mid) {
-      const leg = search(a, b)
+      const leg = via.length ? chain(a, b, false) : search(a, b)
       if (!leg) {
         warnings.push('Sem rota en-route entre os procedimentos escolhidos; mantida a rota base.')
         return this.result(base.path, src, dst, sid, star, sidChain, starChain, req, warnings)
       }
       mid = leg.path
       if (av) {
-        const livre = shortestPath(g, a, b, undefined, level, allowed, dct)
+        const livre = via.length ? chain(a, b, true) : shortestPath(g, a, b, undefined, level, allowed, dct)
         applied = !!livre && av.pathCrosses(livre.path, ignorar)
       }
     }
@@ -139,7 +158,7 @@ export class RoutePlanner {
         const cand = compose(src, sidChain, clear, starChain, dst)
         if (!av.pathCrosses(cand, ignorar) && !fb?.pathHit(cand)) newPath = cand
       }
-      if (!newPath) {
+      if (!newPath && !via.length) {
         const direct = shortestPath(g, src, dst, blocked, level, allowed, dct)
         if (direct) {
           clear = av.clearRoute(av.stripInterior(direct.path, ignorar), namer, ignorar)
@@ -164,7 +183,21 @@ export class RoutePlanner {
 
     const res = this.result(path, src, dst, sid, star, sidChain, starChain, req, warnings)
     res.avoidanceApplied = applied
+    res.via = via.filter((v) => path.some((p) => !isVirtual(p) && p === v))
     return res
+  }
+
+  private resolveVia(points: LatLon[], src: number, dst: number, warnings: string[]): number[] {
+    const out: number[] = []
+    for (const p of points) {
+      const n = this.graph.nearestFix(p)
+      if (n === null) {
+        warnings.push(`Nenhum fixo perto de ${p[0].toFixed(2)}, ${p[1].toFixed(2)}: ponto de passagem ignorado.`)
+      } else if (n !== src && n !== dst && !out.includes(n)) {
+        out.push(n)
+      }
+    }
+    return out
   }
 
   private rotaComPonte(
@@ -217,6 +250,7 @@ export class RoutePlanner {
       directKm: this.graph.distanceKm(src, dst),
       avoidanceApplied: false,
       warnings,
+      via: [],
     }
   }
 

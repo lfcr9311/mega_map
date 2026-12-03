@@ -56,6 +56,7 @@ export class RouteEngine {
           star: body.star,
           edited,
           level: body.level,
+          via: (body.via ?? []).map((p) => [p.lat, p.lon] as [number, number]),
         },
         body.avoid_notams === false ? null : this.avoidanceFor(zones),
         this.forbiddenFor(firs),
@@ -77,6 +78,7 @@ export class RouteEngine {
       star: chosen(res.star, res.starChain),
       avoidance_applied: res.avoidanceApplied,
       warnings: res.warnings,
+      via_points: res.via.map((v) => this.toPoint(v)),
     }
   }
 

@@ -32,7 +32,11 @@ export type RouteState = {
   avoidZones: { id: string; polygon: [number, number][] }[]
   avoidNotamIds: string[] | null
   avoidKinds: ("NOTAM" | "MANUAL")[]
+  via: ViaPoint[]
+  viaPoints: RoutePoint[]
 }
+
+export type ViaPoint = { lat: number; lon: number }
 
 export type RunwaySide = "dep" | "arr"
 
@@ -62,7 +66,7 @@ function newRoute(
   return {
     origin, destination, runwayDep: null, runwayArr: null, sid: null, star: null, level, avoidFirs, avoidNotamIds, avoidKinds,
     points: [], legs: [], km: 0, directKm: 0, sidChain: [], starChain: [],
-    dct: new Set(), edited: false, altitudes: new Map(), avoidZones: []
+    dct: new Set(), edited: false, altitudes: new Map(), avoidZones: [], via: [], viaPoints: []
   }
 }
 
@@ -105,7 +109,7 @@ export function usePlanner(source: string | null) {
     clear()
   }, [source, clear])
 
-  const requestRoute = useCallback(async (): Promise<boolean> => {
+  const requestRoute = useCallback(async (fit = true): Promise<boolean> => {
     const r = routeRef.current
     if (!r) return false
     const mine = ++seq.current
@@ -124,7 +128,8 @@ export function usePlanner(source: string | null) {
         avoid_firs: r.avoidFirs,
         avoid_notam_ids: r.avoidNotamIds ?? undefined,
         level: r.level,
-        edited: r.edited ? { path: r.points.map(toRef), fallback: coreFallback(r) } : null
+        edited: r.edited ? { path: r.points.map(toRef), fallback: coreFallback(r) } : null,
+        via: r.via
       })
       if (mine !== seq.current) return false
       setError("")
@@ -138,6 +143,8 @@ export function usePlanner(source: string | null) {
         sidChain: res.sid?.chain ?? [],
         starChain: res.star?.chain ?? [],
         avoidZones: res.avoid_zones ?? [],
+        viaPoints: res.via_points ?? [],
+        via: (res.via_points ?? []).map((p) => ({ lat: p.lat, lon: p.lon })),
         altitudes: new Map(
           res.points
             .filter((p) => p.id !== null && p.altitude)
@@ -146,7 +153,7 @@ export function usePlanner(source: string | null) {
         sid: res.sid?.key ?? null,
         star: res.star?.key ?? null
       })
-      setFitToken((value) => value + 1)
+      if (fit) setFitToken((value) => value + 1)
       return true
     } catch (err) {
       if (mine === seq.current) {
@@ -245,7 +252,9 @@ export function usePlanner(source: string | null) {
       legs: out.legs,
       km: out.km,
       edited: true,
-      dct
+      dct,
+      via: [],
+      viaPoints: []
     })
     setFitToken((value) => value + 1)
   }, [commit])
@@ -296,9 +305,44 @@ export function usePlanner(source: string | null) {
     commit({ ...r, dct })
   }, [commit])
 
+  const changeVia = useCallback(async (via: ViaPoint[]) => {
+    const r = routeRef.current
+    if (!r) return
+    commit({ ...r, via, edited: false, dct: new Set() })
+    if (!(await requestRoute(false)) && routeRef.current?.via === via) commit({ ...routeRef.current, via: r.via })
+  }, [commit, requestRoute])
+
+  const addVia = useCallback((leg: number, p: ViaPoint) => {
+    const r = routeRef.current
+    if (!r) return
+    const keys = r.points.map(pointKey)
+    const before = r.viaPoints.filter((v) => {
+      const i = keys.indexOf(pointKey(v))
+      return i >= 0 && i <= leg
+    }).length
+    const via = [...r.via]
+    via.splice(before, 0, p)
+    void changeVia(via)
+  }, [changeVia])
+
+  const moveVia = useCallback((i: number, p: ViaPoint) => {
+    const r = routeRef.current
+    if (!r) return
+    void changeVia(r.via.map((v, k) => (k === i ? p : v)))
+  }, [changeVia])
+
+  const removeVia = useCallback((i: number) => {
+    const r = routeRef.current
+    if (!r) return
+    void changeVia(r.via.filter((_, k) => k !== i))
+  }, [changeVia])
+
+  const clearVia = useCallback(() => void changeVia([]), [changeVia])
+
   return {
     route, depRunways, arrRunways, sids, stars, error, warnings, busy, hoveredLeg, fitToken,
     calculate, pickRunway, setLevel, setProcedure, replaceFix, insertAfter, remove, toggleDct,
+    addVia, moveVia, removeVia, clearVia,
     setHoveredLeg, clear
   }
 }

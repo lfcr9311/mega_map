@@ -317,6 +317,19 @@ export function PlannerSection({ planner, source, level, setLevel, notams }: Pro
 
       {route?.points.length ? (
         <>
+          <p className="hint">
+            Arraste a linha da rota no mapa até onde quer passar: a rota é recalculada pelo fixo mais próximo, ainda
+            desviando das áreas. Clique num ponto amarelo para removê-lo.
+          </p>
+          {route.viaPoints.length ? (
+            <div className="planner-via-row">
+              <span>Passando por: <strong>{route.viaPoints.map((p) => p.ident).join(", ")}</strong></span>
+              <button type="button" className="btn btn-ghost" onClick={planner.clearVia} disabled={planner.busy}>
+                Limpar
+              </button>
+            </div>
+          ) : null}
+
           <div className="planner-stats">
             <div><strong>{Math.round(kmParaNm(route.km)).toLocaleString("pt-BR")}</strong><span>NM</span></div>
             <div>

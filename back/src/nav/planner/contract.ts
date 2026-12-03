@@ -52,6 +52,7 @@ export interface RouteIn {
   avoid_notam_ids?: string[]
   level?: AirwayLevel | null
   edited?: { path: PointRef[]; fallback: [number, number] } | null
+  via?: { lat: number; lon: number }[]
 }
 
 export interface RouteOut {
@@ -64,6 +65,7 @@ export interface RouteOut {
   avoidance_applied: boolean
   warnings: string[]
   avoid_zones?: { id: string; polygon: LatLon[] }[]
+  via_points: PointOut[]
 }
 
 export interface AnnotateOut {

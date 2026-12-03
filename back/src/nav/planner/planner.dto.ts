@@ -21,6 +21,11 @@ export class EditedCoreDto {
 
 const MAX_AVOID_NOTAMS = 5000
 
+export class ViaDto {
+  @IsNumber() lat!: number
+  @IsNumber() lon!: number
+}
+
 export class RouteDto {
   @IsOptional() @IsString() source?: string
   @IsString() origin!: string
@@ -35,6 +40,7 @@ export class RouteDto {
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_AVOID_NOTAMS) @IsString({ each: true }) avoid_notam_ids?: string[]
   @IsOptional() @IsIn(['H', 'L']) level?: AirwayLevel | null
   @IsOptional() @ValidateNested() @Type(() => EditedCoreDto) edited?: EditedCoreDto | null
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => ViaDto) via?: ViaDto[]
 }
 
 export class AnnotateDto {

@@ -339,6 +339,25 @@ export class NavGraph {
     }
   }
 
+  nearestFix(p: LatLon, maxKm = 400): number | null {
+    for (const raio of [40, 120, maxKm]) {
+      const dLat = raio / 111.2
+      const dLon = Math.min(180, dLat / Math.max(Math.cos((p[0] * Math.PI) / 180), 0.05))
+      let best: number | null = null
+      let bestKm = raio
+      for (const i of this.nodesInBbox(p[0] - dLat, p[1] - dLon, p[0] + dLat, p[1] + dLon)) {
+        if (this.kinds[i] !== 'W' || !this.adj[i].length) continue
+        const km = haversineKm(p[0], p[1], this.lats[i], this.lons[i])
+        if (km <= bestKm) {
+          best = i
+          bestKm = km
+        }
+      }
+      if (best !== null) return best
+    }
+    return null
+  }
+
   nodeNear(p: LatLon, maxKm = 2): number | null {
     const d = maxKm / 111.2 + 0.01
     let best: number | null = null

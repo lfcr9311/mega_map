@@ -1975,3 +1975,24 @@ select {
   text-decoration: line-through;
   opacity: 0.6;
 }
+
+.planner-via {
+  background: #facc15;
+  border: 2px solid #0f172a;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #facc15;
+  cursor: grab;
+}
+
+.leaflet-interactive.planner-leg-drag {
+  cursor: grab;
+}
+
+.planner-via-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
