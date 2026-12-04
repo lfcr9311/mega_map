@@ -3,6 +3,7 @@ import type { ManualRoute } from "../hooks/useManualRoute"
 import { plannerApi, type Procedure } from "../services/plannerApi"
 import type { AreaNotamCsv } from "../types"
 import { DESVIAR_DE, notamsParaDesvio, OPCOES_DESVIO, type DesvioAreas } from "../utils/plannerNotams"
+import { distanceMeters } from "../utils/geometry"
 import { RouteFirsPanel } from "./RouteFirsPanel"
 import { SectionCard } from "./SectionCard"
 
@@ -126,6 +127,11 @@ function SeletorProcedimento(props: {
       </div>
     </div>
   )
+}
+
+function ortodromicaNm(coords: [number, number][]): number {
+  if (coords.length < 2) return 0
+  return distanceMeters(coords[0], coords[coords.length - 1]) / 1852
 }
 
 function linhaProcedimento(tipo: string, p: { nome: string; transicao: string; pista: string | null; pontos: string[] }) {
@@ -325,9 +331,23 @@ export function ManualRouteSection({ manualRoute, source, notams }: Props) {
       {manualRoute.erro ? <div className="alert alert-error">{manualRoute.erro}</div> : null}
 
       {resultado ? (
+        <div className="planner-stats">
+          <div><strong>{Math.round(resultado.distancia_total_nm).toLocaleString("pt-BR")}</strong><span>NM</span></div>
+          <div>
+            <strong>
+              {(() => {
+                const reta = ortodromicaNm(resultado.coords_latlon)
+                return reta > 0 ? `+${((resultado.distancia_total_nm / reta - 1) * 100).toFixed(1)}%` : "0.0%"
+              })()}
+            </strong>
+            <span>vs ortodrômica</span>
+          </div>
+          <div><strong>{Math.max(resultado.coords_latlon.length - 1, 0)}</strong><span>pernas</span></div>
+        </div>
+      ) : null}
+
+      {resultado ? (
         <dl className="facts">
-          <div><dt>Distância</dt><dd>{resultado.distancia_total_nm} NM</dd></div>
-          <div><dt>Pontos</dt><dd>{resultado.coords_latlon.length}</dd></div>
           <div className="facts-wide"><dt>Resolvido</dt><dd className="mono">{resultado.pontos_resolvidos.join(" → ")}</dd></div>
           {resultado.procedimentos?.sid ? (
             <div className="facts-wide"><dt>SID</dt><dd className="mono">{linhaProcedimento("", resultado.procedimentos.sid).trim()}</dd></div>
